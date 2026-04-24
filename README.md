@@ -1,4 +1,4 @@
-# Arnaud 2026 — App de tracking
+# Arnaud 2026 — App de tracking pour ma forme
 
 PWA personnelle pour suivre une transformation physique sur 10-12 mois : poids quotidien, mensurations hebdo/mensuelles, humeur/énergie/sommeil, photos mensuelles, et lien public en lecture seule.
 
