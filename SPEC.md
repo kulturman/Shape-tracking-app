@@ -1,7 +1,7 @@
 # Spec — App de tracking "Arnaud 2026"
 
-**Contexte** : app web personnelle pour tracker une transformation physique (objectif -15 kg sur 10-12 mois, muscu 3-4x/semaine).
-**Public** : 1 utilisateur principal + 2-3 personnes en lecture seule (partenaire, coach amateur).
+**Contexte** : app web pour tracker une transformation physique (objectif -15 kg sur 10-12 mois, muscu 3-4x/semaine).
+**Public** : multi-utilisateurs — chaque personne crée un compte et ne voit que ses propres données.
 **Budget temps** : 1 journée de dev intensive. Prioriser impitoyablement.
 **Livrable** : PWA installable sur téléphone (iOS + Android), fonctionnelle offline pour la saisie, sync quand connexion.
 
@@ -10,16 +10,17 @@
 ## 1. Scope : IN vs OUT
 
 ### ✅ IN (MVP obligatoire)
+- **Auth Supabase** : signup/login via magic link (email) + Google OAuth
+- **Onboarding** : à la première connexion, l'utilisateur renseigne son profil (prénom, taille, poids départ, objectif, date début)
 - Saisie quotidienne du poids + graphique de tendance
 - Saisie hebdo du tour de taille (+ mensuel : hanches, bras, cou)
 - Saisie quotidienne humeur/énergie/sommeil (notes 1-5)
 - Photos mensuelles (face, profil, dos) avec grille de comparaison
 - Rappels locaux (notifications web) : pesée quotidienne 7h30, photos le 1er du mois 8h
 - Export JSON de toutes les données (backup manuel)
-- **Lien public en lecture seule** partageable (URL unique avec UUID secret)
 
 ### ❌ OUT (pas dans cette version)
-- Authentification multi-utilisateurs
+- Lien public en lecture seule (déplacé en V2 — voir section 10)
 - Tracking des séances de muscu (charges, reps) → sera ajouté en V2
 - Tracking nutrition / calories / macros
 - Notifications push natives iOS/Android
@@ -37,23 +38,23 @@
 ## 2. Stack technique
 
 **Frontend**
-- React 18 + Vite + TypeScript
-- Tailwind CSS (config minimale, pas de UI lib externe)
+- React 19 + Vite 8 + TypeScript (strict)
+- Tailwind CSS v4 via `@tailwindcss/vite` (config minimale, pas de UI lib externe)
 - Chart : `recharts` (simple, ça suffit)
 - Date : `date-fns` (pas de moment.js)
 - PWA : `vite-plugin-pwa` (service worker auto, manifest)
-- Routing : `react-router-dom` v6
+- Routing : `react-router-dom` v7
 - State : `zustand` (pas de Redux, pas besoin)
 - Forms : controlled components natifs, pas de lib
 
 **Backend**
-- **Supabase** (PostgreSQL + storage + API REST auto)
+- **Supabase** (PostgreSQL + Auth + Storage + API REST auto)
+  - **Auth** : magic link (email OTP) + Google OAuth — gérée par `supabase.auth`
+  - Table `profiles` (1 ligne par utilisateur, FK vers `auth.users.id`)
   - Table `entries` (données quotidiennes)
   - Table `measurements` (mensurations)
   - Table `photos` (métadonnées, les fichiers dans Supabase Storage)
-  - Table `users` (1 seule ligne, identifiée par `user_uuid`)
-- Pas d'auth Supabase : l'app génère au premier lancement un UUID stocké en localStorage. Cet UUID est utilisé dans toutes les requêtes et dans l'URL de partage.
-- Row Level Security (RLS) activé : les lectures publiques sont filtrées par UUID fourni dans la query string.
+- **Row Level Security (RLS)** activé sur toutes les tables. Les policies utilisent `auth.uid()` — chaque utilisateur ne peut lire/écrire que ses propres données. Les requêtes non authentifiées sont rejetées.
 
 **Hosting**
 - Vercel ou Netlify (deploy depuis GitHub, gratuit)
@@ -62,27 +63,28 @@
 **Config à fournir par l'utilisateur avant dev**
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_ANON_KEY`
+- Provider Google OAuth configuré dans Supabase Dashboard (Authentication → Providers → Google) avec un Client ID/Secret depuis Google Cloud Console
+- URLs de redirect autorisées dans Supabase : `http://localhost:5173` (dev) + URL de prod
 
 ---
 
 ## 3. Modèle de données
 
-### Table `users`
+### Table `profiles` (1 ligne par utilisateur, créée à l'onboarding)
 ```sql
-id: uuid PRIMARY KEY DEFAULT gen_random_uuid()
+id: uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE
 created_at: timestamptz DEFAULT now()
-display_name: text -- "Arnaud"
-start_weight_kg: numeric -- 100
-target_weight_kg: numeric -- 85
-height_cm: integer -- 182
-start_date: date -- '2026-04-20'
-share_token: uuid DEFAULT gen_random_uuid() -- pour lien lecture seule
+display_name: text NOT NULL
+start_weight_kg: numeric NOT NULL
+target_weight_kg: numeric NOT NULL
+height_cm: integer NOT NULL
+start_date: date NOT NULL DEFAULT current_date
 ```
 
 ### Table `entries` (1 ligne par jour)
 ```sql
-id: uuid PRIMARY KEY
-user_id: uuid REFERENCES users(id)
+id: uuid PRIMARY KEY DEFAULT gen_random_uuid()
+user_id: uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE
 date: date NOT NULL
 weight_kg: numeric -- nullable (jours sans pesée)
 mood: integer -- 1-5, nullable
@@ -90,14 +92,14 @@ energy: integer -- 1-5, nullable
 sleep_quality: integer -- 1-5, nullable
 sleep_hours: numeric -- optionnel
 notes: text -- optionnel, court commentaire libre
-created_at: timestamptz
+created_at: timestamptz DEFAULT now()
 UNIQUE(user_id, date)
 ```
 
 ### Table `measurements` (1 ligne par session de mesure)
 ```sql
-id: uuid PRIMARY KEY
-user_id: uuid REFERENCES users(id)
+id: uuid PRIMARY KEY DEFAULT gen_random_uuid()
+user_id: uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE
 date: date NOT NULL
 waist_cm: numeric -- tour de taille (nombril)
 hips_cm: numeric -- tour de hanches
@@ -105,34 +107,58 @@ neck_cm: numeric -- tour de cou
 arm_cm: numeric -- tour de bras contracté
 chest_cm: numeric -- optionnel
 thigh_cm: numeric -- optionnel
-created_at: timestamptz
+created_at: timestamptz DEFAULT now()
 ```
 
 ### Table `photos`
 ```sql
-id: uuid PRIMARY KEY
-user_id: uuid REFERENCES users(id)
+id: uuid PRIMARY KEY DEFAULT gen_random_uuid()
+user_id: uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE
 date: date NOT NULL
-angle: text -- 'face' | 'profile' | 'back'
-storage_path: text -- chemin dans Supabase Storage
+angle: text NOT NULL -- 'face' | 'profile' | 'back'
+storage_path: text NOT NULL -- chemin dans Supabase Storage
 weight_at_photo_kg: numeric -- snapshot du poids du jour
-created_at: timestamptz
+created_at: timestamptz DEFAULT now()
 ```
 
 ### Policies RLS (Supabase)
-- `users` : SELECT autorisé si `id = current_setting('request.jwt.claim.user_id')` OU si `share_token` fourni en query.
-- `entries`, `measurements`, `photos` : SELECT/INSERT/UPDATE si `user_id` matche le user courant. SELECT seul autorisé avec `share_token` valide.
 
-**Simplification pragmatique acceptée pour le MVP** : pas de JWT. L'`user_uuid` est passé en header custom `X-User-Id`. Les policies vérifient juste ce header. C'est pas Fort-Knox mais suffisant pour un usage perso — il faudrait connaître l'UUID d'Arnaud pour écrire dans ses données, et l'UUID n'apparaît jamais dans les liens publics (seulement le `share_token`).
+Toutes les tables ont RLS activé. Les policies utilisent `auth.uid()` — la requête n'est exécutée que si l'utilisateur est authentifié et n'accède qu'à ses propres lignes.
+
+```sql
+-- profiles
+CREATE POLICY "select_own_profile" ON profiles FOR SELECT USING (auth.uid() = id);
+CREATE POLICY "insert_own_profile" ON profiles FOR INSERT WITH CHECK (auth.uid() = id);
+CREATE POLICY "update_own_profile" ON profiles FOR UPDATE USING (auth.uid() = id);
+
+-- entries, measurements, photos (mêmes 3 policies, avec auth.uid() = user_id)
+CREATE POLICY "select_own" ON entries FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "insert_own" ON entries FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "update_own" ON entries FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "delete_own" ON entries FOR DELETE USING (auth.uid() = user_id);
+-- (idem pour measurements et photos)
+```
+
+**Storage** : bucket `photos` privé. Policy : `auth.uid()::text = (storage.foldername(name))[1]` — chaque utilisateur ne peut lire/écrire que dans son sous-dossier `{user_id}/...`.
 
 ---
 
 ## 4. Écrans
 
-### 4.1 — Onboarding (premier lancement, une seule fois)
+### 4.0 — Auth (login/signup)
+Page `/login` accessible aux utilisateurs non authentifiés.
+- Champ email + bouton "Recevoir un lien magique"
+- Bouton "Continuer avec Google"
+- Au retour OAuth / clic sur magic link, Supabase établit la session ; l'app vérifie si un profil existe :
+  - **Profil absent** → redirige vers `/onboarding`
+  - **Profil présent** → redirige vers `/` (Home)
+- Bouton "Se déconnecter" disponible depuis Paramètres.
+- Toutes les routes hors `/login` et `/auth/callback` sont protégées par un guard qui redirige vers `/login` si pas de session.
+
+### 4.1 — Onboarding (première connexion, une seule fois)
 ```
 ┌─────────────────────────────┐
-│  Arnaud 2026                │
+│  Bienvenue                  │
 │                             │
 │  Ton prénom  [___________]  │
 │  Taille (cm) [___________]  │
@@ -143,7 +169,7 @@ created_at: timestamptz
 │  [  Commencer le suivi  ]   │
 └─────────────────────────────┘
 ```
-Crée la ligne dans `users`, stocke `user_uuid` + `share_token` en localStorage, redirige vers Home.
+Crée la ligne dans `profiles` (id = `auth.uid()`), redirige vers Home.
 
 ### 4.2 — Home (tableau de bord)
 Vue principale. Tout doit être visible en une scroll légère.
@@ -210,18 +236,10 @@ Page dédiée à la saisie + historique des mensurations.
 - Rappel visuel dans la UI : "Même heure, même lumière, même lieu, slip/boxer"
 
 ### 4.6 — Paramètres
-- Affiche prénom, taille, objectif, date de début (modifiables)
-- **Bouton "Copier le lien de partage"** → copie `https://app.domain/share/{share_token}` dans le presse-papier
-- **Bouton "Exporter mes données (JSON)"** → télécharge un fichier `arnaud-backup-{date}.json`
-- Bouton "Régénérer le lien de partage" (invalide l'ancien)
+- Affiche email du compte, prénom, taille, objectif, date de début (modifiables)
+- **Bouton "Exporter mes données (JSON)"** → télécharge un fichier `backup-{date}.json` contenant les données du user courant
 - Toggle : activer/désactiver les rappels (pesée + photos mensuelles)
-
-### 4.7 — Vue publique (lecture seule)
-URL : `/share/{share_token}`
-- Au chargement, résout le `share_token` → récupère `user_id` → charge les données
-- **Mode lecture seule** : aucun bouton de saisie, pas de paramètres, pas d'export
-- Affiche Home + graphique + historique mesures + photos (sans bouton d'upload)
-- Bannière en haut : "👀 Vous consultez la progression de {display_name} en lecture seule"
+- **Bouton "Se déconnecter"**
 
 ---
 
@@ -253,12 +271,13 @@ URL : `/share/{share_token}`
 ## 7. Critères d'acceptation
 
 L'agent a terminé quand :
-- [ ] Un utilisateur peut faire l'onboarding puis saisir sa première pesée en moins de 30 secondes
+- [ ] Un nouvel utilisateur peut s'inscrire (magic link OU Google), faire l'onboarding et saisir sa première pesée en moins de 60 secondes
+- [ ] Deux utilisateurs distincts ne voient jamais les données l'un de l'autre (vérifié manuellement)
+- [ ] Les requêtes non authentifiées vers les tables sont rejetées par RLS
 - [ ] Les données saisies persistent après refresh (DB Supabase, pas localStorage seul)
 - [ ] Le graphique affiche au moins 30 jours de données fictives (seed optionnel)
 - [ ] Une photo peut être uploadée depuis le téléphone et s'affiche dans l'historique
-- [ ] Le lien de partage ouvre une vue lecture seule sans exposer l'UUID privé
-- [ ] L'export JSON télécharge un fichier valide contenant toutes les tables
+- [ ] L'export JSON télécharge un fichier valide contenant les données du user courant
 - [ ] L'app s'installe en PWA sur iOS Safari et Android Chrome (manifest + icons)
 - [ ] Aucune erreur console en production build
 - [ ] Le design est mobile-first et fonctionne sans scroll horizontal sur 375px
@@ -276,16 +295,28 @@ L'agent a terminé quand :
 
 ## 9. Ordre d'exécution recommandé
 
-1. Setup projet Vite + Tailwind + routing + Supabase client (30 min)
-2. Créer le schéma SQL dans Supabase + seed de test (30 min)
-3. Onboarding + génération UUID + localStorage (45 min)
+1. Setup projet Vite + Tailwind + routing + Supabase client (30 min) ✅
+2. Créer le schéma SQL dans Supabase + RLS + config providers auth (Google OAuth) (45 min)
+3. Auth (login magic link + Google) + guard de routes + onboarding profil (1h30)
 4. Home + saisie poids + store Zustand (1h30)
 5. Graphique avec recharts (45 min)
 6. Page Mesures (1h)
 7. Page Photos + Supabase Storage (1h30)
-8. Page Paramètres + export JSON (30 min)
-9. Vue publique `/share/:token` (45 min)
-10. PWA config + notifications (45 min)
-11. Deploy Vercel + tests sur mobile réel (30 min)
+8. Page Paramètres + export JSON + déconnexion (30 min)
+9. PWA config + notifications (45 min)
+10. Deploy Vercel + tests sur mobile réel (30 min)
 
-**Total estimé : 8h45 + 1h de marge = une longue journée de dev.** Si l'agent tombe sur un blocage > 45 min, il passe à l'étape suivante et documente dans le README.
+**Total estimé : 9h15 + 1h de marge.** Si l'agent tombe sur un blocage > 45 min, il passe à l'étape suivante et documente dans le README.
+
+---
+
+## 10. Idées V2 (post-MVP)
+
+- **Lien public en lecture seule** : générer un `share_token` (UUID séparé du user_id) côté `profiles`, exposer une route `/share/:token` qui résout le token → user_id → charge les données en lecture seule. Nécessite des policies RLS dédiées (probablement via une RPC `get_shared_profile(token uuid)` qui bypass RLS de manière contrôlée). Mode lecture seule UI : pas de boutons de saisie, bannière "Vous consultez la progression de X en lecture seule".
+- **Tracking des séances de muscu** : table `workouts` + `exercises` + `sets` avec charges et reps.
+- **Tracking nutrition** : calories et macros quotidiens.
+- **Notifications push natives** (iOS/Android) au lieu des notifications web.
+- **Thème sombre**.
+- **Import JSON** pour restaurer un backup.
+- **Moyenne glissante 7 jours** sur le graphique de poids.
+- **Compression auto des photos** côté client avant upload.
