@@ -97,17 +97,24 @@ UNIQUE(user_id, date)
 ```
 
 ### Table `measurements` (1 ligne par session de mesure)
+Toutes les mensurations sont **optionnelles** : l'utilisateur saisit ce qu'il a sous la main. Une contrainte CHECK garantit qu'au moins une mesure est renseignée par ligne (pas de ligne vide).
 ```sql
 id: uuid PRIMARY KEY DEFAULT gen_random_uuid()
 user_id: uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE
 date: date NOT NULL
-waist_cm: numeric -- tour de taille (nombril)
-hips_cm: numeric -- tour de hanches
-neck_cm: numeric -- tour de cou
-arm_cm: numeric -- tour de bras contracté
-chest_cm: numeric -- optionnel
-thigh_cm: numeric -- optionnel
+waist_cm: numeric -- tour de taille (nombril), nullable
+hips_cm: numeric -- tour de hanches, nullable
+neck_cm: numeric -- tour de cou, nullable
+arm_cm: numeric -- tour de bras contracté, nullable
+bicep_cm: numeric -- tour de biceps détendu, nullable
+chest_cm: numeric -- tour de poitrine, nullable
+thigh_cm: numeric -- tour de cuisse, nullable
 created_at: timestamptz DEFAULT now()
+CHECK (
+  waist_cm IS NOT NULL OR hips_cm IS NOT NULL OR neck_cm IS NOT NULL
+  OR arm_cm IS NOT NULL OR bicep_cm IS NOT NULL OR chest_cm IS NOT NULL
+  OR thigh_cm IS NOT NULL
+)
 ```
 
 ### Table `photos`
@@ -222,9 +229,10 @@ Page séparée accessible depuis Home ou via tab.
 
 ### 4.4 — Mesures
 Page dédiée à la saisie + historique des mensurations.
-- Formulaire : waist, hips, neck, arm (chest/thigh optionnels)
-- Historique sous forme de tableau simple avec dates en ligne et mesures en colonnes
-- Ratio taille/hanches calculé automatiquement (affiché en dessous)
+- Formulaire : waist, hips, neck, arm, bicep, chest, thigh — **tous optionnels**, l'utilisateur saisit ce qu'il veut
+- Au moins une mesure doit être renseignée pour pouvoir valider la session (contrainte UI + DB)
+- Historique sous forme de tableau simple avec dates en ligne et mesures en colonnes ; les cellules vides sont affichées comme `—`
+- Ratio taille/hanches calculé automatiquement et affiché uniquement si les deux valeurs sont présentes
 - Rappel visuel : "Tour de taille = au nombril, détendu, après expiration"
 
 ### 4.5 — Photos
