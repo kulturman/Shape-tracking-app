@@ -47,6 +47,11 @@
 - State : `zustand` (pas de Redux, pas besoin)
 - Forms : controlled components natifs, pas de lib
 
+**Tests** (à ajouter plus tard, pas dans le scope initial)
+- `vitest` (intégration Vite native) + `@testing-library/react` + `@testing-library/jest-dom` + `@testing-library/user-event`
+- `jsdom` comme env DOM ; `msw` pour mocker l'API Supabase
+- Stratégie : tests d'intégration sur les écrans clés (Login, Onboarding, Home modal) + tests unitaires sur la logique pure (deltas, formats, store entries upsert/insert). Pas de E2E Playwright pour le MVP.
+
 **Backend**
 - **Supabase** (PostgreSQL + Auth + Storage + API REST auto)
   - **Auth** : magic link (email OTP) + Google OAuth — gérée par `supabase.auth`

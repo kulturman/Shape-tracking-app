@@ -1,36 +1,155 @@
+import { useEffect, useMemo, useState } from 'react'
+import { differenceInCalendarDays, format, parseISO } from 'date-fns'
 import { useAuth } from '../store/auth'
+import { useEntries, entryForDate } from '../store/entries'
+import { WeightModal } from '../components/WeightModal'
+
+const TARGET_DURATION_DAYS = 360
 
 export function HomePage() {
-  const { profile, signOut } = useAuth()
+  const { session, profile, signOut } = useAuth()
+  const { entries, loaded, load, upsertForDate } = useEntries()
+  const [modalOpen, setModalOpen] = useState(false)
+
+  const userId = session?.user.id
+
+  useEffect(() => {
+    if (userId && !loaded) void load(userId)
+  }, [userId, loaded, load])
+
+  const today = format(new Date(), 'yyyy-MM-dd')
+  const todayEntry = useMemo(
+    () => entryForDate(entries, today),
+    [entries, today],
+  )
+
+  if (!profile) return null
+
+  const dayNumber =
+    differenceInCalendarDays(new Date(), parseISO(profile.start_date)) + 1
+  const todayWeight = todayEntry?.weight_kg ?? null
+  const delta =
+    todayWeight !== null ? todayWeight - profile.start_weight_kg : null
+
+  async function handleSave(weight: number) {
+    if (!userId) return
+    await upsertForDate(userId, today, { weight_kg: weight })
+  }
 
   return (
-    <main className="min-h-screen bg-stone-50 px-6 py-10">
-      <div className="mx-auto w-full max-w-sm space-y-6">
-        <header className="space-y-1">
-          <h1 className="text-3xl font-semibold tracking-tight text-stone-900">
-            {profile?.display_name}
-          </h1>
-          <p className="text-sm text-stone-500">
-            Objectif : {profile?.target_weight_kg} kg
-          </p>
+    <main className="min-h-screen bg-stone-50">
+      <div className="mx-auto w-full max-w-md px-5 py-8 space-y-6">
+        <header className="flex items-baseline justify-between">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight text-stone-900">
+              {profile.display_name}
+            </h1>
+            <p className="text-sm text-stone-500">
+              Jour {Math.max(1, dayNumber)} / ~{TARGET_DURATION_DAYS}
+            </p>
+          </div>
+          <button
+            onClick={() => void signOut()}
+            className="text-xs text-stone-400 hover:text-stone-700"
+          >
+            Déconnexion
+          </button>
         </header>
 
-        <div className="rounded-xl border border-stone-200 bg-white p-6 text-center">
-          <p className="text-xs uppercase tracking-wider text-stone-400">
-            Auth OK
-          </p>
-          <p className="mt-2 text-sm text-stone-600">
-            Le tableau de bord arrive à la prochaine étape.
-          </p>
-        </div>
+        <WeightCard
+          weightKg={todayWeight}
+          delta={delta}
+          startWeight={profile.start_weight_kg}
+          targetWeight={profile.target_weight_kg}
+          onOpenModal={() => setModalOpen(true)}
+        />
 
-        <button
-          onClick={() => void signOut()}
-          className="w-full rounded-lg border border-stone-300 bg-white px-4 py-3 text-stone-700 hover:bg-stone-100"
-        >
-          Se déconnecter
-        </button>
+        <div className="rounded-xl border border-stone-200 bg-white p-5 text-center text-sm text-stone-500">
+          Le graphique et la saisie humeur arrivent à la prochaine étape.
+        </div>
       </div>
+
+      <WeightModal
+        open={modalOpen}
+        initialWeight={todayWeight}
+        onClose={() => setModalOpen(false)}
+        onSave={handleSave}
+      />
     </main>
   )
+}
+
+type WeightCardProps = {
+  weightKg: number | null
+  delta: number | null
+  startWeight: number
+  targetWeight: number
+  onOpenModal: () => void
+}
+
+function WeightCard({
+  weightKg,
+  delta,
+  startWeight,
+  targetWeight,
+  onOpenModal,
+}: WeightCardProps) {
+  const losing = targetWeight < startWeight
+
+  return (
+    <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
+      <p className="text-xs uppercase tracking-wider text-stone-400">
+        Poids aujourd'hui
+      </p>
+
+      {weightKg !== null ? (
+        <>
+          <p className="mt-2 text-5xl font-semibold tracking-tight text-stone-900">
+            {weightKg.toFixed(1)}
+            <span className="ml-1 text-2xl text-stone-400 font-normal">
+              kg
+            </span>
+          </p>
+          {delta !== null && (
+            <p
+              className={`mt-1 text-sm ${
+                deltaIsGood(delta, losing)
+                  ? 'text-emerald-600'
+                  : 'text-rose-600'
+              }`}
+            >
+              {formatDelta(delta)} vs départ
+            </p>
+          )}
+          <button
+            onClick={onOpenModal}
+            className="mt-5 w-full rounded-lg border border-stone-300 bg-white px-4 py-3 text-sm font-medium text-stone-700 hover:bg-stone-50"
+          >
+            Modifier
+          </button>
+        </>
+      ) : (
+        <>
+          <p className="mt-2 text-stone-500">Pas encore de pesée aujourd'hui</p>
+          <button
+            onClick={onOpenModal}
+            className="mt-5 w-full rounded-lg bg-stone-900 px-4 py-3 text-white font-medium"
+          >
+            Saisir la pesée
+          </button>
+        </>
+      )}
+    </section>
+  )
+}
+
+function deltaIsGood(delta: number, losing: boolean): boolean {
+  if (delta === 0) return true
+  return losing ? delta < 0 : delta > 0
+}
+
+function formatDelta(delta: number): string {
+  if (delta === 0) return '= 0 kg'
+  const sign = delta > 0 ? '↑' : '↓'
+  return `${sign} ${Math.abs(delta).toFixed(1)} kg`
 }
