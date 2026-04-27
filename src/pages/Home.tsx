@@ -5,6 +5,7 @@ import { useAuth } from '../store/auth'
 import { useEntries, entryForDate } from '../store/entries'
 import { WeightModal } from '../components/WeightModal'
 import { WellnessCard } from '../components/WellnessCard'
+import { deltaIsGood, formatDelta } from '../lib/weight'
 
 const TARGET_DURATION_DAYS = 360
 
@@ -187,13 +188,3 @@ function WeightCard({
   )
 }
 
-function deltaIsGood(delta: number, losing: boolean): boolean {
-  if (delta === 0) return true
-  return losing ? delta < 0 : delta > 0
-}
-
-function formatDelta(delta: number): string {
-  if (delta === 0) return '= 0 kg'
-  const sign = delta > 0 ? '↑' : '↓'
-  return `${sign} ${Math.abs(delta).toFixed(1)} kg`
-}
