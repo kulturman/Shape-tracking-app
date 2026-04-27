@@ -3,6 +3,7 @@ import { differenceInCalendarDays, format, parseISO } from 'date-fns'
 import { useAuth } from '../store/auth'
 import { useEntries, entryForDate } from '../store/entries'
 import { WeightModal } from '../components/WeightModal'
+import { WellnessCard } from '../components/WellnessCard'
 
 const TARGET_DURATION_DAYS = 360
 
@@ -36,6 +37,16 @@ export function HomePage() {
     await upsertForDate(userId, today, { weight_kg: weight })
   }
 
+  async function handleSaveWellness(values: {
+    mood: number | null
+    energy: number | null
+    sleep_quality: number | null
+    sleep_hours: number | null
+  }) {
+    if (!userId) return
+    await upsertForDate(userId, today, values)
+  }
+
   return (
     <main className="min-h-screen bg-stone-50">
       <div className="mx-auto w-full max-w-md px-5 py-8 space-y-6">
@@ -64,8 +75,19 @@ export function HomePage() {
           onOpenModal={() => setModalOpen(true)}
         />
 
+        <WellnessCard
+          key={todayEntry?.id ?? 'new'}
+          initial={{
+            mood: todayEntry?.mood ?? null,
+            energy: todayEntry?.energy ?? null,
+            sleep_quality: todayEntry?.sleep_quality ?? null,
+            sleep_hours: todayEntry?.sleep_hours ?? null,
+          }}
+          onSave={handleSaveWellness}
+        />
+
         <div className="rounded-xl border border-stone-200 bg-white p-5 text-center text-sm text-stone-500">
-          Le graphique et la saisie humeur arrivent à la prochaine étape.
+          Le graphique de tendance arrive à la prochaine étape.
         </div>
       </div>
 
