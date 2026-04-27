@@ -43,17 +43,35 @@ export function ChartPage() {
     return withWeight.filter((e) => e.date >= cutoff)
   }, [entries, filter])
 
-  const chartData = useMemo(
+  const allWeightsSorted = useMemo(
     () =>
-      [...weightEntries]
-        .sort((a, b) => (a.date < b.date ? -1 : 1))
-        .map((e) => ({
-          date: e.date,
-          label: format(parseISO(e.date), 'd MMM', { locale: fr }),
-          weight: e.weight_kg,
-        })),
-    [weightEntries],
+      [...entries]
+        .filter((e) => e.weight_kg !== null)
+        .sort((a, b) => (a.date < b.date ? -1 : 1)),
+    [entries],
   )
+
+  const chartData = useMemo(() => {
+    const sorted = [...weightEntries].sort((a, b) =>
+      a.date < b.date ? -1 : 1,
+    )
+    return sorted.map((e) => {
+      const idx = allWeightsSorted.findIndex((w) => w.date === e.date)
+      const window = allWeightsSorted
+        .slice(Math.max(0, idx - 6), idx + 1)
+        .map((w) => w.weight_kg!)
+      const avg7 =
+        window.length >= 2
+          ? window.reduce((s, v) => s + v, 0) / window.length
+          : undefined
+      return {
+        date: e.date,
+        label: format(parseISO(e.date), 'd MMM', { locale: fr }),
+        weight: e.weight_kg,
+        avg7,
+      }
+    })
+  }, [weightEntries, allWeightsSorted])
 
   const yDomain = useMemo(() => {
     if (chartData.length === 0) return [0, 100] as const
@@ -124,7 +142,10 @@ export function ChartPage() {
                   unit=" kg"
                 />
                 <Tooltip
-                  formatter={(value) => [`${Number(value).toFixed(1)} kg`, 'Poids']}
+                  formatter={(value, name) => [
+                    `${Number(value).toFixed(1)} kg`,
+                    name === 'avg7' ? 'Moy. 7j' : 'Poids',
+                  ]}
                   labelFormatter={(label) => String(label)}
                   contentStyle={{
                     borderRadius: '0.5rem',
@@ -152,17 +173,39 @@ export function ChartPage() {
                   dot={{ r: 3, fill: '#1c1917' }}
                   activeDot={{ r: 5 }}
                 />
+                <Line
+                  type="monotone"
+                  dataKey="avg7"
+                  stroke="#2563eb"
+                  strokeWidth={3}
+                  strokeOpacity={0.6}
+                  dot={false}
+                  connectNulls
+                />
               </LineChart>
             </ResponsiveContainer>
           )}
         </div>
 
         {chartData.length > 0 && (
-          <div className="flex justify-between text-sm text-stone-500">
-            <span>{chartData.length} pesées</span>
-            <span>
-              {chartData[0].label} → {chartData[chartData.length - 1].label}
-            </span>
+          <div className="space-y-2">
+            <div className="flex items-center justify-center gap-5 text-xs text-stone-500">
+              <span className="flex items-center gap-1.5">
+                <span className="inline-block h-0.5 w-4 bg-stone-900" /> Poids
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="inline-block h-1 w-4 rounded bg-blue-600 opacity-60" /> Moy. 7j
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="inline-block h-0.5 w-4 border-t-2 border-dashed border-emerald-600" /> Objectif
+              </span>
+            </div>
+            <div className="flex justify-between text-sm text-stone-500">
+              <span>{chartData.length} pesées</span>
+              <span>
+                {chartData[0].label} → {chartData[chartData.length - 1].label}
+              </span>
+            </div>
           </div>
         )}
       </div>

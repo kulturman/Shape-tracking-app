@@ -33,6 +33,16 @@ export function HomePage() {
   const delta =
     todayWeight !== null ? todayWeight - profile.start_weight_kg : null
 
+  const avg7 = useMemo(() => {
+    const recent = entries
+      .filter((e) => e.weight_kg !== null)
+      .sort((a, b) => (a.date < b.date ? 1 : -1))
+      .slice(0, 7)
+    if (recent.length < 2) return null
+    const sum = recent.reduce((s, e) => s + e.weight_kg!, 0)
+    return sum / recent.length
+  }, [entries])
+
   async function handleSave(weight: number) {
     if (!userId) return
     await upsertForDate(userId, today, { weight_kg: weight })
@@ -71,6 +81,7 @@ export function HomePage() {
         <WeightCard
           weightKg={todayWeight}
           delta={delta}
+          avg7={avg7}
           startWeight={profile.start_weight_kg}
           targetWeight={profile.target_weight_kg}
           onOpenModal={() => setModalOpen(true)}
@@ -108,6 +119,7 @@ export function HomePage() {
 type WeightCardProps = {
   weightKg: number | null
   delta: number | null
+  avg7: number | null
   startWeight: number
   targetWeight: number
   onOpenModal: () => void
@@ -116,6 +128,7 @@ type WeightCardProps = {
 function WeightCard({
   weightKg,
   delta,
+  avg7,
   startWeight,
   targetWeight,
   onOpenModal,
@@ -145,6 +158,11 @@ function WeightCard({
               }`}
             >
               {formatDelta(delta)} vs départ
+            </p>
+          )}
+          {avg7 !== null && (
+            <p className="mt-0.5 text-sm text-blue-600">
+              Moy. 7j : {avg7.toFixed(1)} kg
             </p>
           )}
           <button
