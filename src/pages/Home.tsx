@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { differenceInCalendarDays, format, parseISO } from 'date-fns'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../store/auth'
 import { useEntries, entryForDate } from '../store/entries'
 import { WeightModal } from '../components/WeightModal'
@@ -86,9 +87,12 @@ export function HomePage() {
           onSave={handleSaveWellness}
         />
 
-        <div className="rounded-xl border border-stone-200 bg-white p-5 text-center text-sm text-stone-500">
-          Le graphique de tendance arrive à la prochaine étape.
-        </div>
+        <Link
+          to="/chart"
+          className="block rounded-2xl border border-stone-200 bg-white p-5 text-center text-sm font-medium text-stone-700 shadow-sm hover:bg-stone-50"
+        >
+          Voir la courbe de poids →
+        </Link>
       </div>
 
       <WeightModal

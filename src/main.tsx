@@ -13,6 +13,7 @@ import { LoginPage } from './pages/Login'
 import { AuthCallbackPage } from './pages/AuthCallback'
 import { OnboardingPage } from './pages/Onboarding'
 import { HomePage } from './pages/Home'
+import { ChartPage } from './pages/Chart'
 
 function AppShell() {
   const init = useAuth((s) => s.init)
@@ -41,6 +42,14 @@ const router = createBrowserRouter([
         element: (
           <RequireProfile>
             <HomePage />
+          </RequireProfile>
+        ),
+      },
+      {
+        path: '/chart',
+        element: (
+          <RequireProfile>
+            <ChartPage />
           </RequireProfile>
         ),
       },
