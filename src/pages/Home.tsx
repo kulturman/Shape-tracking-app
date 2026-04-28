@@ -99,18 +99,24 @@ export function HomePage() {
           onSave={handleSaveWellness}
         />
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-3 gap-3">
           <Link
             to="/chart"
             className="rounded-2xl border border-stone-200 bg-white p-4 text-center text-sm font-medium text-stone-700 shadow-sm hover:bg-stone-50"
           >
-            Courbe de poids →
+            Courbe →
           </Link>
           <Link
             to="/measurements"
             className="rounded-2xl border border-stone-200 bg-white p-4 text-center text-sm font-medium text-stone-700 shadow-sm hover:bg-stone-50"
           >
-            Mensurations →
+            Mesures →
+          </Link>
+          <Link
+            to="/photos"
+            className="rounded-2xl border border-stone-200 bg-white p-4 text-center text-sm font-medium text-stone-700 shadow-sm hover:bg-stone-50"
+          >
+            Photos →
           </Link>
         </div>
       </div>
