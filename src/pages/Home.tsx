@@ -99,12 +99,20 @@ export function HomePage() {
           onSave={handleSaveWellness}
         />
 
-        <Link
-          to="/chart"
-          className="block rounded-2xl border border-stone-200 bg-white p-5 text-center text-sm font-medium text-stone-700 shadow-sm hover:bg-stone-50"
-        >
-          Voir la courbe de poids →
-        </Link>
+        <div className="grid grid-cols-2 gap-3">
+          <Link
+            to="/chart"
+            className="rounded-2xl border border-stone-200 bg-white p-4 text-center text-sm font-medium text-stone-700 shadow-sm hover:bg-stone-50"
+          >
+            Courbe de poids →
+          </Link>
+          <Link
+            to="/measurements"
+            className="rounded-2xl border border-stone-200 bg-white p-4 text-center text-sm font-medium text-stone-700 shadow-sm hover:bg-stone-50"
+          >
+            Mensurations →
+          </Link>
+        </div>
       </div>
 
       <WeightModal
