@@ -16,6 +16,7 @@ import { HomePage } from './pages/Home'
 import { ChartPage } from './pages/Chart'
 import { MeasurementsPage } from './pages/Measurements'
 import { PhotosPage } from './pages/Photos'
+import { SettingsPage } from './pages/Settings'
 
 function AppShell() {
   const init = useAuth((s) => s.init)
@@ -68,6 +69,14 @@ const router = createBrowserRouter([
         element: (
           <RequireProfile>
             <PhotosPage />
+          </RequireProfile>
+        ),
+      },
+      {
+        path: '/settings',
+        element: (
+          <RequireProfile>
+            <SettingsPage />
           </RequireProfile>
         ),
       },

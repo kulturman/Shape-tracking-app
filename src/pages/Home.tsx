@@ -10,7 +10,7 @@ import { deltaIsGood, formatDelta } from '../lib/weight'
 const TARGET_DURATION_DAYS = 360
 
 export function HomePage() {
-  const { session, profile, signOut } = useAuth()
+  const { session, profile } = useAuth()
   const { entries, loaded, load, upsertForDate } = useEntries()
   const [modalOpen, setModalOpen] = useState(false)
 
@@ -71,12 +71,12 @@ export function HomePage() {
               Jour {Math.max(1, dayNumber)} / ~{TARGET_DURATION_DAYS}
             </p>
           </div>
-          <button
-            onClick={() => void signOut()}
+          <Link
+            to="/settings"
             className="text-xs text-stone-400 hover:text-stone-700"
           >
-            Déconnexion
-          </button>
+            Paramètres
+          </Link>
         </header>
 
         <WeightCard
