@@ -9,6 +9,7 @@ import {
 import './index.css'
 import { useAuth } from './store/auth'
 import { RequireAuth, RequireProfile } from './components/RequireAuth'
+import { AppLayout } from './components/AppLayout'
 import { LoginPage } from './pages/Login'
 import { AuthCallbackPage } from './pages/AuthCallback'
 import { OnboardingPage } from './pages/Onboarding'
@@ -44,44 +45,18 @@ const router = createBrowserRouter([
         ),
       },
       {
-        path: '/',
         element: (
           <RequireProfile>
-            <HomePage />
+            <AppLayout />
           </RequireProfile>
         ),
-      },
-      {
-        path: '/chart',
-        element: (
-          <RequireProfile>
-            <ChartPage />
-          </RequireProfile>
-        ),
-      },
-      {
-        path: '/measurements',
-        element: (
-          <RequireProfile>
-            <MeasurementsPage />
-          </RequireProfile>
-        ),
-      },
-      {
-        path: '/photos',
-        element: (
-          <RequireProfile>
-            <PhotosPage />
-          </RequireProfile>
-        ),
-      },
-      {
-        path: '/settings',
-        element: (
-          <RequireProfile>
-            <SettingsPage />
-          </RequireProfile>
-        ),
+        children: [
+          { path: '/', element: <HomePage /> },
+          { path: '/chart', element: <ChartPage /> },
+          { path: '/measurements', element: <MeasurementsPage /> },
+          { path: '/photos', element: <PhotosPage /> },
+          { path: '/settings', element: <SettingsPage /> },
+        ],
       },
       { path: '*', element: <Navigate to="/" replace /> },
     ],

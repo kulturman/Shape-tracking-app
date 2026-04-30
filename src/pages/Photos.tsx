@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { format, parseISO } from 'date-fns'
 import { fr } from 'date-fns/locale'
-import { Link } from 'react-router-dom'
 import { useAuth } from '../store/auth'
 import { useEntries, entryForDate } from '../store/entries'
 import { usePhotos, photosByDate } from '../store/photos'
@@ -43,12 +42,7 @@ export function PhotosPage() {
   return (
     <main className="min-h-screen bg-stone-50">
       <div className="mx-auto w-full max-w-lg px-5 py-8 space-y-6">
-        <header className="flex items-center justify-between">
-          <h1 className="text-xl font-semibold text-stone-900">Photos</h1>
-          <Link to="/" className="text-sm text-stone-500 hover:text-stone-700">
-            Retour
-          </Link>
-        </header>
+        <h1 className="text-xl font-semibold text-stone-900">Photos</h1>
 
         <UploadSection userId={userId!} date={today} weightKg={todayWeight} onUploaded={() => load(userId!)} />
 

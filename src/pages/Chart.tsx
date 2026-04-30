@@ -13,7 +13,6 @@ import {
 } from 'recharts'
 import { useAuth } from '../store/auth'
 import { useEntries } from '../store/entries'
-import { Link } from 'react-router-dom'
 
 const FILTERS = [
   { label: '7j', days: 7 },
@@ -88,17 +87,9 @@ export function ChartPage() {
   return (
     <main className="min-h-screen bg-stone-50">
       <div className="mx-auto w-full max-w-lg px-5 py-8 space-y-6">
-        <header className="flex items-center justify-between">
-          <h1 className="text-xl font-semibold text-stone-900">
-            Courbe de poids
-          </h1>
-          <Link
-            to="/"
-            className="text-sm text-stone-500 hover:text-stone-700"
-          >
-            Retour
-          </Link>
-        </header>
+        <h1 className="text-xl font-semibold text-stone-900">
+          Courbe de poids
+        </h1>
 
         <div className="flex gap-2">
           {FILTERS.map((f) => (

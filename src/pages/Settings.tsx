@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { format } from 'date-fns'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../store/auth'
 import { useEntries } from '../store/entries'
@@ -61,12 +61,7 @@ export function SettingsPage() {
   return (
     <main className="min-h-screen bg-stone-50">
       <div className="mx-auto w-full max-w-md px-5 py-8 space-y-6">
-        <header className="flex items-center justify-between">
-          <h1 className="text-xl font-semibold text-stone-900">Paramètres</h1>
-          <Link to="/" className="text-sm text-stone-500 hover:text-stone-700">
-            Retour
-          </Link>
-        </header>
+        <h1 className="text-xl font-semibold text-stone-900">Paramètres</h1>
 
         <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm space-y-1">
           <p className="text-xs uppercase tracking-wider text-stone-400">

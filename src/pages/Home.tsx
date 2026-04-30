@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
 import { differenceInCalendarDays, format, parseISO } from 'date-fns'
-import { Link } from 'react-router-dom'
 import { useAuth } from '../store/auth'
 import { useEntries, entryForDate } from '../store/entries'
 import { WeightModal } from '../components/WeightModal'
@@ -71,12 +70,6 @@ export function HomePage() {
               Jour {Math.max(1, dayNumber)} / ~{TARGET_DURATION_DAYS}
             </p>
           </div>
-          <Link
-            to="/settings"
-            className="text-xs text-stone-400 hover:text-stone-700"
-          >
-            Paramètres
-          </Link>
         </header>
 
         <WeightCard
@@ -99,26 +92,6 @@ export function HomePage() {
           onSave={handleSaveWellness}
         />
 
-        <div className="grid grid-cols-3 gap-3">
-          <Link
-            to="/chart"
-            className="rounded-2xl border border-stone-200 bg-white p-4 text-center text-sm font-medium text-stone-700 shadow-sm hover:bg-stone-50"
-          >
-            Courbe →
-          </Link>
-          <Link
-            to="/measurements"
-            className="rounded-2xl border border-stone-200 bg-white p-4 text-center text-sm font-medium text-stone-700 shadow-sm hover:bg-stone-50"
-          >
-            Mesures →
-          </Link>
-          <Link
-            to="/photos"
-            className="rounded-2xl border border-stone-200 bg-white p-4 text-center text-sm font-medium text-stone-700 shadow-sm hover:bg-stone-50"
-          >
-            Photos →
-          </Link>
-        </div>
       </div>
 
       <WeightModal
