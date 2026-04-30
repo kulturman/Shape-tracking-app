@@ -6,6 +6,11 @@ import { useAuth } from '../store/auth'
 import { useEntries } from '../store/entries'
 import { useMeasurements } from '../store/measurements'
 import { usePhotos } from '../store/photos'
+import {
+  remindersEnabled,
+  requestPermissionAndEnable,
+  setRemindersEnabled,
+} from '../lib/reminders'
 
 export function SettingsPage() {
   const { session, profile, signOut, refreshProfile } = useAuth()
@@ -71,6 +76,8 @@ export function SettingsPage() {
         </section>
 
         <ProfileForm profile={profile} onSaved={refreshProfile} />
+
+        <RemindersToggle />
 
         <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm space-y-4">
           <p className="text-xs uppercase tracking-wider text-stone-400">
@@ -235,5 +242,57 @@ function ProfileForm({
             : 'Sauvegarder'}
       </button>
     </form>
+  )
+}
+
+function RemindersToggle() {
+  const [enabled, setEnabled] = useState(remindersEnabled)
+  const notSupported = typeof Notification === 'undefined'
+
+  async function handleToggle() {
+    if (enabled) {
+      setRemindersEnabled(false)
+      setEnabled(false)
+    } else {
+      const ok = await requestPermissionAndEnable()
+      setEnabled(ok)
+    }
+  }
+
+  return (
+    <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm space-y-3">
+      <p className="text-xs uppercase tracking-wider text-stone-400">
+        Rappels
+      </p>
+      {notSupported ? (
+        <p className="text-sm text-stone-500">
+          Les notifications ne sont pas supportées par ce navigateur.
+        </p>
+      ) : (
+        <label className="flex items-center justify-between cursor-pointer">
+          <div>
+            <p className="text-sm text-stone-700">Rappels quotidiens</p>
+            <p className="text-xs text-stone-400">
+              Pesée 7h30 + photos le 1er du mois
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={enabled}
+            onClick={handleToggle}
+            className={`relative inline-flex h-6 w-11 shrink-0 rounded-full transition-colors ${
+              enabled ? 'bg-stone-900' : 'bg-stone-300'
+            }`}
+          >
+            <span
+              className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform mt-0.5 ${
+                enabled ? 'translate-x-5 ml-0.5' : 'translate-x-0.5'
+              }`}
+            />
+          </button>
+        </label>
+      )}
+    </section>
   )
 }

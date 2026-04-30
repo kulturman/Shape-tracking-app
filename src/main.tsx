@@ -17,6 +17,9 @@ import { ChartPage } from './pages/Chart'
 import { MeasurementsPage } from './pages/Measurements'
 import { PhotosPage } from './pages/Photos'
 import { SettingsPage } from './pages/Settings'
+import { initReminders } from './lib/reminders'
+
+initReminders()
 
 function AppShell() {
   const init = useAuth((s) => s.init)
