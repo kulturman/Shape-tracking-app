@@ -51,26 +51,39 @@ export function WellnessCard({ initial, onSave }: Props) {
   return (
     <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm space-y-5">
       <p className="text-xs uppercase tracking-wider text-stone-400">
-        Humeur / Énergie / Sommeil
+        Comment tu te sens ?
       </p>
 
       <div className="space-y-4">
-        <Row label="Humeur" value={mood} onChange={setMood} disabled={submitting} />
         <Row
-          label="Énergie"
-          value={energy}
-          onChange={setEnergy}
+          emoji="😊"
+          label="Humeur"
+          value={mood}
+          onChange={setMood}
+          color="amber"
           disabled={submitting}
         />
         <Row
+          emoji="⚡"
+          label="Énergie"
+          value={energy}
+          onChange={setEnergy}
+          color="orange"
+          disabled={submitting}
+        />
+        <Row
+          emoji="😴"
           label="Sommeil"
           value={sleepQuality}
           onChange={setSleepQuality}
+          color="indigo"
           disabled={submitting}
         />
 
         <div className="flex items-center justify-between">
-          <span className="text-sm text-stone-600 w-20">Heures</span>
+          <span className="text-sm text-stone-600">
+            <span className="mr-2">🕐</span>Heures
+          </span>
           <input
             type="number"
             step="0.5"
@@ -89,7 +102,11 @@ export function WellnessCard({ initial, onSave }: Props) {
       <button
         onClick={handleSave}
         disabled={submitting || !hasChanges}
-        className="w-full rounded-lg bg-stone-900 px-4 py-3 text-white font-medium disabled:opacity-50"
+        className={`w-full rounded-lg px-4 py-3 font-medium transition-colors disabled:opacity-50 ${
+          saved
+            ? 'bg-emerald-600 text-white'
+            : 'bg-stone-900 text-white'
+        }`}
       >
         {submitting
           ? 'Enregistrement…'
@@ -102,20 +119,26 @@ export function WellnessCard({ initial, onSave }: Props) {
 }
 
 function Row({
+  emoji,
   label,
   value,
   onChange,
+  color,
   disabled,
 }: {
+  emoji: string
   label: string
   value: number | null
   onChange: (v: number) => void
+  color: 'amber' | 'orange' | 'indigo'
   disabled?: boolean
 }) {
   return (
     <div className="flex items-center justify-between">
-      <span className="text-sm text-stone-600 w-20">{label}</span>
-      <DotRating value={value} onChange={onChange} disabled={disabled} />
+      <span className="text-sm text-stone-600">
+        <span className="mr-2">{emoji}</span>{label}
+      </span>
+      <DotRating value={value} onChange={onChange} color={color} disabled={disabled} />
     </div>
   )
 }

@@ -32,6 +32,10 @@ export function HomePage() {
   const todayWeight = todayEntry?.weight_kg ?? null
   const delta =
     todayWeight !== null ? todayWeight - profile.start_weight_kg : null
+  const progress = Math.min(
+    100,
+    Math.max(0, (Math.max(1, dayNumber) / TARGET_DURATION_DAYS) * 100),
+  )
 
   const avg7 = useMemo(() => {
     const recent = entries
@@ -60,15 +64,25 @@ export function HomePage() {
 
   return (
     <main className="min-h-screen bg-stone-50">
-      <div className="mx-auto w-full max-w-md px-5 py-8 space-y-6">
-        <header className="flex items-baseline justify-between">
+      <div className="mx-auto w-full max-w-md px-5 py-6 space-y-5">
+        <header className="space-y-3">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-stone-900">
+            <p className="text-sm text-stone-500">Bonjour</p>
+            <h1 className="text-2xl font-bold tracking-tight text-stone-900">
               {profile.display_name}
             </h1>
-            <p className="text-sm text-stone-500">
-              Jour {Math.max(1, dayNumber)} / ~{TARGET_DURATION_DAYS}
-            </p>
+          </div>
+          <div className="space-y-1.5">
+            <div className="flex justify-between text-xs text-stone-500">
+              <span>Jour {Math.max(1, dayNumber)}</span>
+              <span>~{TARGET_DURATION_DAYS} jours</span>
+            </div>
+            <div className="h-2 rounded-full bg-stone-200 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-stone-800 to-stone-600 transition-all duration-500"
+                style={{ width: `${progress}%` }}
+              />
+            </div>
           </div>
         </header>
 
@@ -91,7 +105,6 @@ export function HomePage() {
           }}
           onSave={handleSaveWellness}
         />
-
       </div>
 
       <WeightModal
@@ -124,48 +137,50 @@ function WeightCard({
   const losing = targetWeight < startWeight
 
   return (
-    <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
+    <section className="rounded-2xl bg-stone-900 p-6 shadow-lg">
       <p className="text-xs uppercase tracking-wider text-stone-400">
         Poids aujourd'hui
       </p>
 
       {weightKg !== null ? (
         <>
-          <p className="mt-2 text-5xl font-semibold tracking-tight text-stone-900">
+          <p className="mt-2 text-5xl font-bold tracking-tight text-white">
             {weightKg.toFixed(1)}
             <span className="ml-1 text-2xl text-stone-400 font-normal">
               kg
             </span>
           </p>
-          {delta !== null && (
-            <p
-              className={`mt-1 text-sm ${
-                deltaIsGood(delta, losing)
-                  ? 'text-emerald-600'
-                  : 'text-rose-600'
-              }`}
-            >
-              {formatDelta(delta)} vs départ
-            </p>
-          )}
-          {avg7 !== null && (
-            <p className="mt-0.5 text-sm text-blue-600">
-              Moy. 7j : {avg7.toFixed(1)} kg
-            </p>
-          )}
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+            {delta !== null && (
+              <p
+                className={`text-sm font-medium ${
+                  deltaIsGood(delta, losing)
+                    ? 'text-emerald-400'
+                    : 'text-rose-400'
+                }`}
+              >
+                {formatDelta(delta)} vs départ
+              </p>
+            )}
+            {avg7 !== null && (
+              <p className="text-sm text-blue-400">
+                Moy. 7j : {avg7.toFixed(1)} kg
+              </p>
+            )}
+          </div>
           <button
             onClick={onOpenModal}
-            className="mt-5 w-full rounded-lg border border-stone-300 bg-white px-4 py-3 text-sm font-medium text-stone-700 hover:bg-stone-50"
+            className="mt-5 w-full rounded-lg border border-stone-600 bg-stone-800 px-4 py-3 text-sm font-medium text-stone-200 hover:bg-stone-700 transition-colors"
           >
-            Modifier
+            Modifier la pesée
           </button>
         </>
       ) : (
         <>
-          <p className="mt-2 text-stone-500">Pas encore de pesée aujourd'hui</p>
+          <p className="mt-3 text-stone-400">Pas encore de pesée aujourd'hui</p>
           <button
             onClick={onOpenModal}
-            className="mt-5 w-full rounded-lg bg-stone-900 px-4 py-3 text-white font-medium"
+            className="mt-5 w-full rounded-lg bg-white px-4 py-3 text-stone-900 font-semibold hover:bg-stone-100 transition-colors"
           >
             Saisir la pesée
           </button>
@@ -174,4 +189,3 @@ function WeightCard({
     </section>
   )
 }
-
