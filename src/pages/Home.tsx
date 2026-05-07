@@ -3,6 +3,7 @@ import { differenceInCalendarDays, format, parseISO } from 'date-fns'
 import { useAuth } from '../store/auth'
 import { useEntries, entryForDate } from '../store/entries'
 import { WeightModal } from '../components/WeightModal'
+import { PastDayModal } from '../components/PastDayModal'
 import { WellnessCard } from '../components/WellnessCard'
 import { deltaIsGood, formatDelta } from '../lib/weight'
 
@@ -12,6 +13,7 @@ export function HomePage() {
   const { session, profile } = useAuth()
   const { entries, loaded, load, upsertForDate } = useEntries()
   const [modalOpen, setModalOpen] = useState(false)
+  const [pastModalOpen, setPastModalOpen] = useState(false)
 
   const userId = session?.user.id
 
@@ -105,6 +107,14 @@ export function HomePage() {
           }}
           onSave={handleSaveWellness}
         />
+
+        <button
+          type="button"
+          onClick={() => setPastModalOpen(true)}
+          className="w-full rounded-xl border border-stone-300 bg-white px-4 py-3 text-sm font-medium text-stone-700 hover:bg-stone-100 transition-colors"
+        >
+          📅 Saisir un jour passé
+        </button>
       </div>
 
       <WeightModal
@@ -112,6 +122,17 @@ export function HomePage() {
         initialWeight={todayWeight}
         onClose={() => setModalOpen(false)}
         onSave={handleSave}
+      />
+
+      <PastDayModal
+        open={pastModalOpen}
+        entries={entries}
+        minDate={profile.start_date}
+        onClose={() => setPastModalOpen(false)}
+        onSave={async (date, values) => {
+          if (!userId) return
+          await upsertForDate(userId, date, values)
+        }}
       />
     </main>
   )
