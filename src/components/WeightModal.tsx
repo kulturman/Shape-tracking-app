@@ -60,7 +60,7 @@ export function WeightModal({ open, initialWeight, onClose, onSave }: Props) {
           <div className="relative">
             <input
               type="number"
-              step="0.1"
+              step="any"
               min={20}
               max={300}
               required

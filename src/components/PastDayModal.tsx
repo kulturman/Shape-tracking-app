@@ -149,7 +149,7 @@ export function PastDayModal({
             </label>
             <input
               type="number"
-              step="0.1"
+              step="any"
               min={20}
               max={300}
               inputMode="decimal"
