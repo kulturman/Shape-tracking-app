@@ -107,6 +107,56 @@ export type Database = {
         }>
         Relationships: []
       }
+      exercises: {
+        Row: {
+          id: string
+          user_id: string
+          name: string
+          created_at: string
+          archived_at: string | null
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          name: string
+          created_at?: string
+          archived_at?: string | null
+        }
+        Update: Partial<{
+          name: string
+          archived_at: string | null
+        }>
+        Relationships: []
+      }
+      workout_sets: {
+        Row: {
+          id: string
+          user_id: string
+          exercise_id: string
+          date: string
+          max_load_kg: number
+          reps: number | null
+          notes: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          exercise_id: string
+          date: string
+          max_load_kg: number
+          reps?: number | null
+          notes?: string | null
+          created_at?: string
+        }
+        Update: Partial<{
+          date: string
+          max_load_kg: number
+          reps: number | null
+          notes: string | null
+        }>
+        Relationships: []
+      }
       photos: {
         Row: {
           id: string
@@ -144,3 +194,5 @@ export type Profile = Database['public']['Tables']['profiles']['Row']
 export type Entry = Database['public']['Tables']['entries']['Row']
 export type Measurement = Database['public']['Tables']['measurements']['Row']
 export type Photo = Database['public']['Tables']['photos']['Row']
+export type Exercise = Database['public']['Tables']['exercises']['Row']
+export type WorkoutSet = Database['public']['Tables']['workout_sets']['Row']

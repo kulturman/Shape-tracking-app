@@ -60,6 +60,39 @@ create table if not exists public.measurements (
 create index if not exists measurements_user_date_idx
   on public.measurements (user_id, date desc);
 
+-- ---------- exercises (named by the user) ----------
+create table if not exists public.exercises (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  name text not null,
+  created_at timestamptz not null default now(),
+  archived_at timestamptz,
+  unique (user_id, name)
+);
+
+create index if not exists exercises_user_idx
+  on public.exercises (user_id);
+
+-- ---------- workout_sets (one row per exercise per session) ----------
+-- A session = all sets sharing the same (user_id, date).
+create table if not exists public.workout_sets (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  exercise_id uuid not null references public.exercises(id) on delete cascade,
+  date date not null,
+  max_load_kg numeric not null check (max_load_kg >= 0),
+  reps integer check (reps is null or reps > 0),
+  notes text,
+  created_at timestamptz not null default now(),
+  unique (user_id, exercise_id, date)
+);
+
+create index if not exists workout_sets_user_date_idx
+  on public.workout_sets (user_id, date desc);
+
+create index if not exists workout_sets_exercise_date_idx
+  on public.workout_sets (exercise_id, date desc);
+
 -- ---------- photos (metadata only; files in storage) ----------
 create table if not exists public.photos (
   id uuid primary key default gen_random_uuid(),
@@ -83,6 +116,8 @@ alter table public.profiles      enable row level security;
 alter table public.entries       enable row level security;
 alter table public.measurements  enable row level security;
 alter table public.photos        enable row level security;
+alter table public.exercises     enable row level security;
+alter table public.workout_sets  enable row level security;
 
 -- Wrap auth.uid() in a subselect: Postgres caches the result per query
 -- instead of re-evaluating it for every row. Recommended by Supabase
@@ -133,6 +168,40 @@ create policy "measurements_update_own" on public.measurements
 
 drop policy if exists "measurements_delete_own" on public.measurements;
 create policy "measurements_delete_own" on public.measurements
+  for delete using ((select auth.uid()) = user_id);
+
+-- ---------- exercises policies ----------
+drop policy if exists "exercises_select_own" on public.exercises;
+create policy "exercises_select_own" on public.exercises
+  for select using ((select auth.uid()) = user_id);
+
+drop policy if exists "exercises_insert_own" on public.exercises;
+create policy "exercises_insert_own" on public.exercises
+  for insert with check ((select auth.uid()) = user_id);
+
+drop policy if exists "exercises_update_own" on public.exercises;
+create policy "exercises_update_own" on public.exercises
+  for update using ((select auth.uid()) = user_id);
+
+drop policy if exists "exercises_delete_own" on public.exercises;
+create policy "exercises_delete_own" on public.exercises
+  for delete using ((select auth.uid()) = user_id);
+
+-- ---------- workout_sets policies ----------
+drop policy if exists "workout_sets_select_own" on public.workout_sets;
+create policy "workout_sets_select_own" on public.workout_sets
+  for select using ((select auth.uid()) = user_id);
+
+drop policy if exists "workout_sets_insert_own" on public.workout_sets;
+create policy "workout_sets_insert_own" on public.workout_sets
+  for insert with check ((select auth.uid()) = user_id);
+
+drop policy if exists "workout_sets_update_own" on public.workout_sets;
+create policy "workout_sets_update_own" on public.workout_sets
+  for update using ((select auth.uid()) = user_id);
+
+drop policy if exists "workout_sets_delete_own" on public.workout_sets;
+create policy "workout_sets_delete_own" on public.workout_sets
   for delete using ((select auth.uid()) = user_id);
 
 -- ---------- photos policies ----------
