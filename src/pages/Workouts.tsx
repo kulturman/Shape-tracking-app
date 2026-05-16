@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { format, parseISO } from 'date-fns'
 import { fr } from 'date-fns/locale'
 import { useAuth } from '../store/auth'
@@ -129,9 +130,18 @@ export function WorkoutsPage() {
                     >
                       <div>
                         <div className="flex items-baseline gap-2">
-                          <span className="text-sm font-medium text-stone-900">
-                            {ex?.name ?? 'Exercice supprimé'}
-                          </span>
+                          {ex ? (
+                            <Link
+                              to={`/workouts/${s.exercise_id}`}
+                              className="text-sm font-medium text-stone-900 hover:underline"
+                            >
+                              {ex.name}
+                            </Link>
+                          ) : (
+                            <span className="text-sm font-medium text-stone-400">
+                              Exercice supprimé
+                            </span>
+                          )}
                           {s.reps != null && (
                             <span className="text-xs text-stone-500">
                               × {s.reps}
