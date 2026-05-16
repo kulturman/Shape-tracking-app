@@ -40,6 +40,15 @@ const TABS = [
     ),
   },
   {
+    to: '/workouts',
+    label: 'Charges',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" strokeWidth={1.8} className="h-6 w-6">
+        <path stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" d="M6.5 6.5v11M3 9v6M17.5 6.5v11M21 9v6M6.5 12h11" />
+      </svg>
+    ),
+  },
+  {
     to: '/settings',
     label: 'Réglages',
     icon: (

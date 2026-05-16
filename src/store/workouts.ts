@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { supabase } from '../lib/supabase'
 import type { Exercise, WorkoutSet } from '../lib/database.types'
+import { EXERCISE_SEED } from '../lib/exercise-seed'
 
 type WorkoutSetInsert = {
   exercise_id: string
@@ -23,7 +24,11 @@ type WorkoutsState = {
   loaded: boolean
   loading: boolean
   load: (userId: string) => Promise<void>
-  createExercise: (userId: string, name: string) => Promise<Exercise>
+  createExercise: (
+    userId: string,
+    name: string,
+    category?: string | null,
+  ) => Promise<Exercise>
   upsertSet: (userId: string, values: WorkoutSetInsert) => Promise<void>
   updateSet: (id: string, values: WorkoutSetUpdate) => Promise<void>
   deleteSet: (id: string) => Promise<void>
@@ -51,17 +56,37 @@ export const useWorkouts = create<WorkoutsState>((set, get) => ({
         .eq('user_id', userId)
         .order('date', { ascending: false }),
     ])
-    set({ loading: false })
-    if (exercisesRes.error) throw exercisesRes.error
-    if (setsRes.error) throw setsRes.error
+    if (exercisesRes.error) {
+      set({ loading: false })
+      throw exercisesRes.error
+    }
+    if (setsRes.error) {
+      set({ loading: false })
+      throw setsRes.error
+    }
+
+    let exercises = exercisesRes.data ?? []
+    if (exercises.length === 0) {
+      const { data, error } = await supabase
+        .from('exercises')
+        .insert(EXERCISE_SEED.map((e) => ({ user_id: userId, ...e })))
+        .select()
+      if (error) {
+        set({ loading: false })
+        throw error
+      }
+      exercises = (data ?? []).sort((a, b) => a.name.localeCompare(b.name))
+    }
+
     set({
-      exercises: exercisesRes.data ?? [],
+      exercises,
       sets: setsRes.data ?? [],
       loaded: true,
+      loading: false,
     })
   },
 
-  async createExercise(userId, name) {
+  async createExercise(userId, name, category = null) {
     const trimmed = name.trim()
     const existing = get().exercises.find(
       (e) => e.name.toLowerCase() === trimmed.toLowerCase(),
@@ -69,7 +94,7 @@ export const useWorkouts = create<WorkoutsState>((set, get) => ({
     if (existing) return existing
     const { data, error } = await supabase
       .from('exercises')
-      .insert({ user_id: userId, name: trimmed })
+      .insert({ user_id: userId, name: trimmed, category })
       .select()
       .single()
     if (error) throw error

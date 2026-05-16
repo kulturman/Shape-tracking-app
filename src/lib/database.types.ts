@@ -112,6 +112,7 @@ export type Database = {
           id: string
           user_id: string
           name: string
+          category: string | null
           created_at: string
           archived_at: string | null
         }
@@ -119,11 +120,13 @@ export type Database = {
           id?: string
           user_id: string
           name: string
+          category?: string | null
           created_at?: string
           archived_at?: string | null
         }
         Update: Partial<{
           name: string
+          category: string | null
           archived_at: string | null
         }>
         Relationships: []

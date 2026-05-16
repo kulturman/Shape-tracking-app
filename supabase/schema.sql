@@ -65,10 +65,14 @@ create table if not exists public.exercises (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   name text not null,
+  category text,
   created_at timestamptz not null default now(),
   archived_at timestamptz,
   unique (user_id, name)
 );
+
+-- Idempotent column add for existing installs.
+alter table public.exercises add column if not exists category text;
 
 create index if not exists exercises_user_idx
   on public.exercises (user_id);

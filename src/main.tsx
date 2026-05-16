@@ -17,6 +17,7 @@ import { HomePage } from './pages/Home'
 import { ChartPage } from './pages/Chart'
 import { MeasurementsPage } from './pages/Measurements'
 import { PhotosPage } from './pages/Photos'
+import { WorkoutsPage } from './pages/Workouts'
 import { SettingsPage } from './pages/Settings'
 import { initReminders } from './lib/reminders'
 
@@ -55,6 +56,7 @@ const router = createBrowserRouter([
           { path: '/chart', element: <ChartPage /> },
           { path: '/measurements', element: <MeasurementsPage /> },
           { path: '/photos', element: <PhotosPage /> },
+          { path: '/workouts', element: <WorkoutsPage /> },
           { path: '/settings', element: <SettingsPage /> },
         ],
       },
