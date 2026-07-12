@@ -187,6 +187,7 @@ Paramètres → **Exporter mes données (JSON)** télécharge `arnaud-backup-{da
 
 ## Critères d'acceptation
 
+
 Voir [SPEC.md §7](./SPEC.md). Résumé :
 
 - Onboarding + première pesée < 30 s
