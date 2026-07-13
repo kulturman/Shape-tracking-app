@@ -4,20 +4,17 @@ import { format, parseISO } from 'date-fns'
 import { fr } from 'date-fns/locale'
 import { useAuth } from '../store/auth'
 import { useWorkouts } from '../store/workouts'
+import type { SeriesInput } from '../store/workouts'
 import { WorkoutModal } from '../components/WorkoutModal'
 import type { WorkoutSet } from '../lib/database.types'
 
+// A group of series for one exercise within a day, ordered by set_number.
+type ExerciseGroup = { exerciseId: string; sets: WorkoutSet[] }
+
 export function WorkoutsPage() {
   const { session, profile } = useAuth()
-  const {
-    exercises,
-    sets,
-    loaded,
-    load,
-    createExercise,
-    upsertSet,
-    deleteSet,
-  } = useWorkouts()
+  const { exercises, sets, loaded, load, createExercise, saveSession } =
+    useWorkouts()
   const [modalOpen, setModalOpen] = useState(false)
   const [modalDate, setModalDate] = useState<string | undefined>(undefined)
 
@@ -32,14 +29,27 @@ export function WorkoutsPage() {
     [exercises],
   )
 
+  // Group by day, then by exercise within the day. Days newest-first.
   const sessionsByDate = useMemo(() => {
-    const map = new Map<string, WorkoutSet[]>()
+    const byDate = new Map<string, Map<string, WorkoutSet[]>>()
     for (const s of sets) {
-      const list = map.get(s.date) ?? []
+      const byExercise = byDate.get(s.date) ?? new Map<string, WorkoutSet[]>()
+      const list = byExercise.get(s.exercise_id) ?? []
       list.push(s)
-      map.set(s.date, list)
+      byExercise.set(s.exercise_id, list)
+      byDate.set(s.date, byExercise)
     }
-    return Array.from(map.entries()).sort((a, b) => (a[0] < b[0] ? 1 : -1))
+    return Array.from(byDate.entries())
+      .sort((a, b) => (a[0] < b[0] ? 1 : -1))
+      .map(([date, byExercise]): [string, ExerciseGroup[]] => {
+        const groups = Array.from(byExercise.entries()).map(
+          ([exerciseId, exSets]): ExerciseGroup => ({
+            exerciseId,
+            sets: [...exSets].sort((a, b) => a.set_number - b.set_number),
+          }),
+        )
+        return [date, groups]
+      })
   }, [sets])
 
   if (!profile) return null
@@ -47,18 +57,10 @@ export function WorkoutsPage() {
   async function handleSave(params: {
     date: string
     exerciseId: string
-    maxLoadKg: number
-    reps: number | null
-    notes: string | null
+    series: SeriesInput[]
   }) {
     if (!userId) return
-    await upsertSet(userId, {
-      exercise_id: params.exerciseId,
-      date: params.date,
-      max_load_kg: params.maxLoadKg,
-      reps: params.reps,
-      notes: params.notes,
-    })
+    await saveSession(userId, params.exerciseId, params.date, params.series)
   }
 
   function openModalForDate(date?: string) {
@@ -66,10 +68,12 @@ export function WorkoutsPage() {
     setModalOpen(true)
   }
 
-  async function handleDelete(setId: string) {
-    if (!confirm('Supprimer cette performance ?')) return
+  async function handleDeleteGroup(date: string, exerciseId: string) {
+    if (!userId) return
+    if (!confirm('Supprimer cet exercice de la séance ?')) return
     try {
-      await deleteSet(setId)
+      // Saving an empty session deletes all series for this exercise/day.
+      await saveSession(userId, exerciseId, date, [])
     } catch (err) {
       alert(err instanceof Error ? err.message : 'Erreur')
     }
@@ -103,7 +107,7 @@ export function WorkoutsPage() {
         )}
 
         {loaded &&
-          sessionsByDate.map(([date, daySets]) => (
+          sessionsByDate.map(([date, groups]) => (
             <section
               key={date}
               className="rounded-2xl border border-stone-200 bg-white shadow-sm overflow-hidden"
@@ -121,18 +125,19 @@ export function WorkoutsPage() {
                 </button>
               </header>
               <ul>
-                {daySets.map((s) => {
-                  const ex = exercisesById.get(s.exercise_id)
+                {groups.map(({ exerciseId, sets: exSets }) => {
+                  const ex = exercisesById.get(exerciseId)
+                  const maxLoad = Math.max(...exSets.map((s) => s.max_load_kg))
                   return (
                     <li
-                      key={s.id}
-                      className="flex items-center justify-between border-b border-stone-100 px-5 py-3 last:border-0"
+                      key={exerciseId}
+                      className="flex items-start justify-between border-b border-stone-100 px-5 py-3 last:border-0"
                     >
-                      <div>
+                      <div className="min-w-0">
                         <div className="flex items-baseline gap-2">
                           {ex ? (
                             <Link
-                              to={`/workouts/${s.exercise_id}`}
+                              to={`/workouts/${exerciseId}`}
                               className="text-sm font-medium text-stone-900 hover:underline"
                             >
                               {ex.name}
@@ -142,25 +147,33 @@ export function WorkoutsPage() {
                               Exercice supprimé
                             </span>
                           )}
-                          {s.reps != null && (
-                            <span className="text-xs text-stone-500">
-                              × {s.reps}
-                            </span>
-                          )}
+                          <span className="text-xs text-stone-500">
+                            {exSets.length}{' '}
+                            {exSets.length > 1 ? 'séries' : 'série'}
+                          </span>
                         </div>
+                        <p className="mt-0.5 text-xs text-stone-500">
+                          {exSets
+                            .map((s) =>
+                              s.reps != null
+                                ? `${s.max_load_kg}×${s.reps}`
+                                : `${s.max_load_kg}`,
+                            )
+                            .join(' · ')}
+                        </p>
                         {ex?.category && (
                           <span className="text-[10px] uppercase tracking-wider text-stone-400">
                             {ex.category}
                           </span>
                         )}
                       </div>
-                      <div className="flex items-center gap-3">
-                        <span className="text-sm font-semibold text-stone-900">
-                          {s.max_load_kg} kg
+                      <div className="flex items-center gap-3 pl-3">
+                        <span className="whitespace-nowrap text-sm font-semibold text-stone-900">
+                          {maxLoad} kg
                         </span>
                         <button
                           type="button"
-                          onClick={() => handleDelete(s.id)}
+                          onClick={() => handleDeleteGroup(date, exerciseId)}
                           aria-label="Supprimer"
                           className="text-stone-400 hover:text-red-600 transition-colors"
                         >

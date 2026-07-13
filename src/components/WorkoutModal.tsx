@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { format } from 'date-fns'
 import type { Exercise, WorkoutSet } from '../lib/database.types'
+import type { SeriesInput } from '../store/workouts'
 import { EXERCISE_CATEGORIES } from '../lib/exercise-seed'
+
+// Editable series row: strings while typing, parsed on submit.
+type SeriesDraft = { load: string; reps: string }
+
+const emptyRow = (): SeriesDraft => ({ load: '', reps: '' })
 
 type Props = {
   open: boolean
@@ -13,9 +19,7 @@ type Props = {
   onSave: (params: {
     date: string
     exerciseId: string
-    maxLoadKg: number
-    reps: number | null
-    notes: string | null
+    series: SeriesInput[]
   }) => Promise<void>
   onCreateExercise: (
     name: string,
@@ -39,8 +43,7 @@ export function WorkoutModal({
   const [exerciseId, setExerciseId] = useState<string>('')
   const [newExerciseName, setNewExerciseName] = useState('')
   const [newExerciseCategory, setNewExerciseCategory] = useState<string>('')
-  const [load, setLoad] = useState('')
-  const [reps, setReps] = useState('')
+  const [rows, setRows] = useState<SeriesDraft[]>([emptyRow()])
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -70,28 +73,45 @@ export function WorkoutModal({
     setExerciseId(exercises[0]?.id ?? '__new__')
     setNewExerciseName('')
     setNewExerciseCategory('')
-    setLoad('')
-    setReps('')
     setError(null)
   }, [open, initialDate, exercises, today])
 
+  // Existing series for the chosen exercise/day, ordered by set_number.
   const existing = useMemo(() => {
-    if (!exerciseId || isCreatingNew) return undefined
-    return sets.find((s) => s.exercise_id === exerciseId && s.date === date)
+    if (!exerciseId || isCreatingNew) return []
+    return sets
+      .filter((s) => s.exercise_id === exerciseId && s.date === date)
+      .sort((a, b) => a.set_number - b.set_number)
   }, [sets, exerciseId, date, isCreatingNew])
 
+  // Prefill the rows from the existing session, or start with one blank row.
   useEffect(() => {
     if (!open) return
-    if (existing) {
-      setLoad(String(existing.max_load_kg))
-      setReps(existing.reps != null ? String(existing.reps) : '')
+    if (existing.length > 0) {
+      setRows(
+        existing.map((s) => ({
+          load: String(s.max_load_kg),
+          reps: s.reps != null ? String(s.reps) : '',
+        })),
+      )
     } else {
-      setLoad('')
-      setReps('')
+      setRows([emptyRow()])
     }
   }, [open, existing])
 
   if (!open) return null
+
+  function updateRow(index: number, patch: Partial<SeriesDraft>) {
+    setRows((rs) => rs.map((r, i) => (i === index ? { ...r, ...patch } : r)))
+  }
+
+  function addRow() {
+    setRows((rs) => [...rs, emptyRow()])
+  }
+
+  function removeRow(index: number) {
+    setRows((rs) => (rs.length === 1 ? rs : rs.filter((_, i) => i !== index)))
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -104,20 +124,34 @@ export function WorkoutModal({
       return
     }
 
-    const loadNum = Number(load)
-    if (!Number.isFinite(loadNum) || loadNum < 0) {
-      setError('Charge invalide')
-      return
-    }
+    // Parse and validate every non-empty row. A row is "empty" when both
+    // fields are blank — we drop it silently so a stray blank line is fine.
+    const series: SeriesInput[] = []
+    for (const row of rows) {
+      if (row.load === '' && row.reps === '') continue
 
-    let repsNum: number | null = null
-    if (reps !== '') {
-      const r = Number(reps)
-      if (!Number.isInteger(r) || r <= 0) {
-        setError('Répétitions invalides')
+      const loadNum = Number(row.load)
+      if (!Number.isFinite(loadNum) || loadNum < 0) {
+        setError('Charge invalide sur une série')
         return
       }
-      repsNum = r
+
+      let repsNum: number | null = null
+      if (row.reps !== '') {
+        const r = Number(row.reps)
+        if (!Number.isInteger(r) || r <= 0) {
+          setError('Répétitions invalides sur une série')
+          return
+        }
+        repsNum = r
+      }
+
+      series.push({ max_load_kg: loadNum, reps: repsNum, notes: null })
+    }
+
+    if (series.length === 0) {
+      setError('Ajoute au moins une série')
+      return
     }
 
     setSubmitting(true)
@@ -134,13 +168,7 @@ export function WorkoutModal({
         const ex = await onCreateExercise(name, newExerciseCategory || null)
         finalId = ex.id
       }
-      await onSave({
-        date,
-        exerciseId: finalId,
-        maxLoadKg: loadNum,
-        reps: repsNum,
-        notes: null,
-      })
+      await onSave({ date, exerciseId: finalId, series })
       onClose()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erreur inconnue')
@@ -148,6 +176,9 @@ export function WorkoutModal({
       setSubmitting(false)
     }
   }
+
+  const inputClass =
+    'w-full rounded-xl border-2 border-stone-200 bg-stone-50 px-4 py-3 text-stone-900 focus:border-stone-900 focus:bg-white focus:outline-none transition-colors'
 
   return (
     <div
@@ -159,10 +190,10 @@ export function WorkoutModal({
         onClick={(e) => e.stopPropagation()}
       >
         <h2 className="text-xl font-bold text-stone-900">
-          {existing ? 'Modifier la performance' : 'Ajouter un exercice'}
+          {existing.length > 0 ? 'Modifier la séance' : 'Ajouter un exercice'}
         </h2>
         <p className="mt-1 text-sm text-stone-500">
-          Charge max portée sur l'exercice
+          Une ligne par série (charge et reps)
         </p>
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
@@ -177,7 +208,7 @@ export function WorkoutModal({
               max={today}
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="w-full rounded-xl border-2 border-stone-200 bg-stone-50 px-4 py-3 text-stone-900 focus:border-stone-900 focus:bg-white focus:outline-none transition-colors"
+              className={inputClass}
             />
           </div>
 
@@ -188,7 +219,7 @@ export function WorkoutModal({
             <select
               value={exerciseId}
               onChange={(e) => setExerciseId(e.target.value)}
-              className="w-full rounded-xl border-2 border-stone-200 bg-stone-50 px-4 py-3 text-stone-900 focus:border-stone-900 focus:bg-white focus:outline-none transition-colors"
+              className={inputClass}
             >
               {grouped.map(({ category, items }) => (
                 <optgroup key={category} label={category}>
@@ -210,12 +241,12 @@ export function WorkoutModal({
                   placeholder="Nom (ex: Développé couché)"
                   value={newExerciseName}
                   onChange={(e) => setNewExerciseName(e.target.value)}
-                  className="w-full rounded-xl border-2 border-stone-200 bg-stone-50 px-4 py-3 text-stone-900 focus:border-stone-900 focus:bg-white focus:outline-none transition-colors"
+                  className={inputClass}
                 />
                 <select
                   value={newExerciseCategory}
                   onChange={(e) => setNewExerciseCategory(e.target.value)}
-                  className="w-full rounded-xl border-2 border-stone-200 bg-stone-50 px-4 py-3 text-stone-900 focus:border-stone-900 focus:bg-white focus:outline-none transition-colors"
+                  className={inputClass}
                 >
                   <option value="">Catégorie (optionnel)…</option>
                   {EXERCISE_CATEGORIES.map((c) => (
@@ -228,44 +259,79 @@ export function WorkoutModal({
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-medium text-stone-600 mb-1.5">
-                Charge (kg)
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <label className="block text-xs font-medium text-stone-600">
+                Séries
               </label>
-              <input
-                type="number"
-                step="any"
-                min={0}
-                required
-                inputMode="decimal"
-                placeholder="—"
-                value={load}
-                onChange={(e) => setLoad(e.target.value)}
-                className="w-full rounded-xl border-2 border-stone-200 bg-stone-50 px-4 py-3 text-stone-900 focus:border-stone-900 focus:bg-white focus:outline-none transition-colors"
-              />
+              <span className="text-[10px] uppercase tracking-wider text-stone-400">
+                Reps optionnel
+              </span>
             </div>
-            <div>
-              <label className="block text-xs font-medium text-stone-600 mb-1.5">
-                Reps <span className="text-stone-400">(opt.)</span>
-              </label>
-              <input
-                type="number"
-                step="1"
-                min={1}
-                inputMode="numeric"
-                placeholder="—"
-                value={reps}
-                onChange={(e) => setReps(e.target.value)}
-                className="w-full rounded-xl border-2 border-stone-200 bg-stone-50 px-4 py-3 text-stone-900 focus:border-stone-900 focus:bg-white focus:outline-none transition-colors"
-              />
-            </div>
+            {rows.map((row, i) => (
+              <div key={i} className="flex items-center gap-2">
+                <span className="w-5 text-center text-xs font-medium text-stone-400">
+                  {i + 1}
+                </span>
+                <input
+                  type="number"
+                  step="any"
+                  min={0}
+                  inputMode="decimal"
+                  placeholder="kg"
+                  value={row.load}
+                  onChange={(e) => updateRow(i, { load: e.target.value })}
+                  className={inputClass}
+                  aria-label={`Charge série ${i + 1}`}
+                />
+                <span className="text-stone-300">×</span>
+                <input
+                  type="number"
+                  step="1"
+                  min={1}
+                  inputMode="numeric"
+                  placeholder="reps"
+                  value={row.reps}
+                  onChange={(e) => updateRow(i, { reps: e.target.value })}
+                  className={inputClass}
+                  aria-label={`Répétitions série ${i + 1}`}
+                />
+                <button
+                  type="button"
+                  onClick={() => removeRow(i)}
+                  disabled={rows.length === 1}
+                  aria-label={`Supprimer série ${i + 1}`}
+                  className="shrink-0 text-stone-400 hover:text-red-600 disabled:opacity-30 disabled:hover:text-stone-400 transition-colors"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    strokeWidth={1.8}
+                    className="h-5 w-5"
+                  >
+                    <path
+                      stroke="currentColor"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M6 7h12M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2m1 0v12a1 1 0 01-1 1H9a1 1 0 01-1-1V7"
+                    />
+                  </svg>
+                </button>
+              </div>
+            ))}
+            <button
+              type="button"
+              onClick={addRow}
+              className="w-full rounded-xl border-2 border-dashed border-stone-200 px-4 py-2.5 text-sm text-stone-500 hover:border-stone-400 hover:text-stone-700 transition-colors"
+            >
+              + Ajouter une série
+            </button>
           </div>
 
-          {existing && (
+          {existing.length > 0 && (
             <p className="text-xs text-stone-500">
-              Une saisie existe déjà pour cet exercice à cette date, elle sera
-              écrasée.
+              Une séance existe déjà pour cet exercice à cette date, elle sera
+              remplacée.
             </p>
           )}
 

@@ -10,9 +10,10 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
+  Legend,
 } from 'recharts'
 import { useAuth } from '../store/auth'
-import { useWorkouts, setsForExercise } from '../store/workouts'
+import { useWorkouts, sessionsForExercise } from '../store/workouts'
 
 export function WorkoutDetailPage() {
   const { exerciseId } = useParams<{ exerciseId: string }>()
@@ -30,8 +31,9 @@ export function WorkoutDetailPage() {
     [exercises, exerciseId],
   )
 
+  // One summary per day (oldest first), with maxLoad and volume.
   const history = useMemo(
-    () => (exerciseId ? setsForExercise(sets, exerciseId) : []),
+    () => (exerciseId ? sessionsForExercise(sets, exerciseId) : []),
     [sets, exerciseId],
   )
 
@@ -40,12 +42,20 @@ export function WorkoutDetailPage() {
       history.map((s) => ({
         date: s.date,
         label: format(parseISO(s.date), 'd MMM', { locale: fr }),
-        load: s.max_load_kg,
+        load: s.maxLoad,
+        volume: s.volume,
       })),
     [history],
   )
 
-  const yDomain = useMemo(() => {
+  // Only draw the volume curve if at least one session has a real volume
+  // (reps entered). Otherwise it would be a flat line at zero.
+  const hasVolume = useMemo(
+    () => chartData.some((d) => d.volume > 0),
+    [chartData],
+  )
+
+  const loadDomain = useMemo(() => {
     if (chartData.length === 0) return [0, 10] as const
     const loads = chartData.map((d) => d.load)
     const min = Math.floor(Math.min(...loads) - 5)
@@ -55,13 +65,11 @@ export function WorkoutDetailPage() {
 
   const stats = useMemo(() => {
     if (history.length === 0) return null
-    const max = Math.max(...history.map((s) => s.max_load_kg))
+    const max = Math.max(...history.map((s) => s.maxLoad))
     const latest = history[history.length - 1]
     const previous =
       history.length >= 2 ? history[history.length - 2] : undefined
-    const delta = previous
-      ? latest.max_load_kg - previous.max_load_kg
-      : null
+    const delta = previous ? latest.maxLoad - previous.maxLoad : null
     return { max, latest, previous, delta }
   }, [history])
 
@@ -112,7 +120,7 @@ export function WorkoutDetailPage() {
 
         {stats && (
           <div className="grid grid-cols-3 gap-3">
-            <Stat label="Dernier" value={`${stats.latest.max_load_kg} kg`} />
+            <Stat label="Dernier" value={`${stats.latest.maxLoad} kg`} />
             <Stat
               label="Δ précédent"
               value={
@@ -141,10 +149,10 @@ export function WorkoutDetailPage() {
             </p>
           ) : chartData.length === 1 ? (
             <p className="py-12 text-center text-sm text-stone-400">
-              Une seule performance — ajoute-en une autre pour voir la courbe
+              Une seule séance — ajoutes-en une autre pour voir la courbe
             </p>
           ) : (
-            <ResponsiveContainer width="100%" height={260}>
+            <ResponsiveContainer width="100%" height={280}>
               <LineChart
                 data={chartData}
                 margin={{ top: 5, right: 10, left: -10, bottom: 5 }}
@@ -157,14 +165,28 @@ export function WorkoutDetailPage() {
                   axisLine={{ stroke: '#d6d3d1' }}
                 />
                 <YAxis
-                  domain={yDomain}
+                  yAxisId="load"
+                  domain={loadDomain}
                   tick={{ fontSize: 12, fill: '#78716c' }}
                   tickLine={false}
                   axisLine={{ stroke: '#d6d3d1' }}
                   unit=" kg"
                 />
+                {hasVolume && (
+                  <YAxis
+                    yAxisId="volume"
+                    orientation="right"
+                    tick={{ fontSize: 12, fill: '#a8a29e' }}
+                    tickLine={false}
+                    axisLine={{ stroke: '#e7e5e4' }}
+                  />
+                )}
                 <Tooltip
-                  formatter={(value) => [`${Number(value).toFixed(1)} kg`, 'Charge']}
+                  formatter={(value, name) =>
+                    name === 'Volume'
+                      ? [`${Number(value).toFixed(0)} kg·rep`, 'Volume']
+                      : [`${Number(value).toFixed(1)} kg`, 'Charge max']
+                  }
                   labelFormatter={(label) => String(label)}
                   contentStyle={{
                     borderRadius: '0.5rem',
@@ -172,7 +194,12 @@ export function WorkoutDetailPage() {
                     fontSize: '0.875rem',
                   }}
                 />
+                <Legend
+                  wrapperStyle={{ fontSize: '0.75rem', paddingTop: '0.5rem' }}
+                />
                 <Line
+                  yAxisId="load"
+                  name="Charge max"
                   type="monotone"
                   dataKey="load"
                   stroke="#1c1917"
@@ -180,6 +207,19 @@ export function WorkoutDetailPage() {
                   dot={{ r: 3, fill: '#1c1917' }}
                   activeDot={{ r: 5 }}
                 />
+                {hasVolume && (
+                  <Line
+                    yAxisId="volume"
+                    name="Volume"
+                    type="monotone"
+                    dataKey="volume"
+                    stroke="#0d9488"
+                    strokeWidth={2}
+                    strokeDasharray="4 3"
+                    dot={{ r: 2, fill: '#0d9488' }}
+                    activeDot={{ r: 4 }}
+                  />
+                )}
               </LineChart>
             </ResponsiveContainer>
           )}
@@ -195,35 +235,47 @@ export function WorkoutDetailPage() {
             <ul>
               {[...history].reverse().map((s, idx, arr) => {
                 const prev = arr[idx + 1]
-                const delta = prev ? s.max_load_kg - prev.max_load_kg : null
+                const delta = prev ? s.maxLoad - prev.maxLoad : null
                 return (
                   <li
-                    key={s.id}
-                    className="flex items-center justify-between border-b border-stone-100 px-5 py-3 last:border-0"
+                    key={s.date}
+                    className="border-b border-stone-100 px-5 py-3 last:border-0"
                   >
-                    <div>
+                    <div className="flex items-center justify-between">
                       <p className="text-sm text-stone-900">
                         {format(parseISO(s.date), 'd MMM yyyy', { locale: fr })}
                       </p>
-                      {s.reps != null && (
-                        <p className="text-xs text-stone-500">{s.reps} reps</p>
-                      )}
+                      <div className="flex items-baseline gap-3">
+                        {delta !== null && delta !== 0 && (
+                          <span
+                            className={`text-xs font-medium ${
+                              delta > 0 ? 'text-emerald-600' : 'text-red-600'
+                            }`}
+                          >
+                            {delta > 0 ? '+' : ''}
+                            {delta.toFixed(1)}
+                          </span>
+                        )}
+                        <span className="text-sm font-semibold text-stone-900">
+                          {s.maxLoad} kg
+                        </span>
+                      </div>
                     </div>
-                    <div className="flex items-baseline gap-3">
-                      {delta !== null && delta !== 0 && (
-                        <span
-                          className={`text-xs font-medium ${
-                            delta > 0 ? 'text-emerald-600' : 'text-red-600'
-                          }`}
-                        >
-                          {delta > 0 ? '+' : ''}
-                          {delta.toFixed(1)}
+                    <p className="mt-1 text-xs text-stone-500">
+                      {s.sets
+                        .map((set) =>
+                          set.reps != null
+                            ? `${set.max_load_kg}×${set.reps}`
+                            : `${set.max_load_kg}`,
+                        )
+                        .join(' · ')}
+                      {s.volume > 0 && (
+                        <span className="text-stone-400">
+                          {' '}
+                          — vol. {s.volume.toFixed(0)} kg·rep
                         </span>
                       )}
-                      <span className="text-sm font-semibold text-stone-900">
-                        {s.max_load_kg} kg
-                      </span>
-                    </div>
+                    </p>
                   </li>
                 )
               })}
