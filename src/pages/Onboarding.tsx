@@ -80,7 +80,7 @@ export function OnboardingPage() {
             <input
               required
               type="number"
-              step="0.1"
+              step="any"
               min={30}
               max={300}
               value={startWeight}
@@ -92,7 +92,7 @@ export function OnboardingPage() {
             <input
               required
               type="number"
-              step="0.1"
+              step="any"
               min={30}
               max={300}
               value={targetWeight}

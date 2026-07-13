@@ -196,7 +196,7 @@ function ProfileForm({
           <input
             type="number"
             required
-            step="0.1"
+            step="any"
             min={30}
             max={300}
             inputMode="decimal"
@@ -211,7 +211,7 @@ function ProfileForm({
           <input
             type="number"
             required
-            step="0.1"
+            step="any"
             min={30}
             max={300}
             inputMode="decimal"
