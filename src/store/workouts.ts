@@ -3,19 +3,11 @@ import { supabase } from '../lib/supabase'
 import type { Exercise, WorkoutSet } from '../lib/database.types'
 import { EXERCISE_SEED } from '../lib/exercise-seed'
 
-type WorkoutSetInsert = {
-  exercise_id: string
-  date: string
+// One series the user enters in the modal. set_number is derived from order.
+export type SeriesInput = {
   max_load_kg: number
-  reps?: number | null
+  reps: number | null
   notes?: string | null
-}
-
-type WorkoutSetUpdate = {
-  max_load_kg?: number
-  reps?: number | null
-  notes?: string | null
-  date?: string
 }
 
 type WorkoutsState = {
@@ -29,9 +21,14 @@ type WorkoutsState = {
     name: string,
     category?: string | null,
   ) => Promise<Exercise>
-  upsertSet: (userId: string, values: WorkoutSetInsert) => Promise<void>
-  updateSet: (id: string, values: WorkoutSetUpdate) => Promise<void>
-  deleteSet: (id: string) => Promise<void>
+  // Replace all series of one exercise on one day with `series` (ordered).
+  // Empty `series` deletes the session for that exercise/day.
+  saveSession: (
+    userId: string,
+    exerciseId: string,
+    date: string,
+    series: SeriesInput[],
+  ) => Promise<void>
   reset: () => void
 }
 
@@ -106,55 +103,43 @@ export const useWorkouts = create<WorkoutsState>((set, get) => ({
     return data
   },
 
-  async upsertSet(userId, values) {
-    const existing = get().sets.find(
-      (s) => s.exercise_id === values.exercise_id && s.date === values.date,
-    )
-    if (existing) {
+  async saveSession(userId, exerciseId, date, series) {
+    // Delete-then-insert: the modal always submits the full set of series for
+    // an exercise/day, so we replace rather than diff. Simple and correct.
+    const { error: delError } = await supabase
+      .from('workout_sets')
+      .delete()
+      .eq('user_id', userId)
+      .eq('exercise_id', exerciseId)
+      .eq('date', date)
+    if (delError) throw delError
+
+    let inserted: WorkoutSet[] = []
+    if (series.length > 0) {
+      const rows = series.map((s, i) => ({
+        user_id: userId,
+        exercise_id: exerciseId,
+        date,
+        set_number: i + 1,
+        max_load_kg: s.max_load_kg,
+        reps: s.reps ?? null,
+        notes: s.notes ?? null,
+      }))
       const { data, error } = await supabase
         .from('workout_sets')
-        .update({
-          max_load_kg: values.max_load_kg,
-          reps: values.reps ?? null,
-          notes: values.notes ?? null,
-        })
-        .eq('id', existing.id)
+        .insert(rows)
         .select()
-        .single()
       if (error) throw error
-      set({ sets: get().sets.map((s) => (s.id === data.id ? data : s)) })
-      return
+      inserted = data ?? []
     }
-    const { data, error } = await supabase
-      .from('workout_sets')
-      .insert({ user_id: userId, ...values })
-      .select()
-      .single()
-    if (error) throw error
-    set({
-      sets: [data, ...get().sets].sort((a, b) => (a.date < b.date ? 1 : -1)),
-    })
-  },
 
-  async updateSet(id, values) {
-    const { data, error } = await supabase
-      .from('workout_sets')
-      .update(values)
-      .eq('id', id)
-      .select()
-      .single()
-    if (error) throw error
+    // Swap out every set that belonged to this exercise/day, add the new ones.
+    const others = get().sets.filter(
+      (s) => !(s.exercise_id === exerciseId && s.date === date),
+    )
     set({
-      sets: get()
-        .sets.map((s) => (s.id === data.id ? data : s))
-        .sort((a, b) => (a.date < b.date ? 1 : -1)),
+      sets: [...inserted, ...others].sort((a, b) => (a.date < b.date ? 1 : -1)),
     })
-  },
-
-  async deleteSet(id) {
-    const { error } = await supabase.from('workout_sets').delete().eq('id', id)
-    if (error) throw error
-    set({ sets: get().sets.filter((s) => s.id !== id) })
   },
 
   reset() {
@@ -162,20 +147,50 @@ export const useWorkouts = create<WorkoutsState>((set, get) => ({
   },
 }))
 
+// All sets of one exercise, oldest first, ordered by (date, set_number).
 export function setsForExercise(
   sets: WorkoutSet[],
   exerciseId: string,
 ): WorkoutSet[] {
   return sets
     .filter((s) => s.exercise_id === exerciseId)
-    .sort((a, b) => (a.date < b.date ? -1 : 1))
+    .sort((a, b) =>
+      a.date === b.date ? a.set_number - b.set_number : a.date < b.date ? -1 : 1,
+    )
 }
 
-export function latestSetForExercise(
+// One entry per day for an exercise, with the day's series and its aggregates.
+// maxLoad = heaviest set of the day. volume = Σ(load × reps) over sets that
+// have reps (sets without reps can't contribute to volume).
+export type SessionSummary = {
+  date: string
+  sets: WorkoutSet[]
+  maxLoad: number
+  volume: number
+}
+
+export function sessionsForExercise(
   sets: WorkoutSet[],
   exerciseId: string,
-): WorkoutSet | undefined {
-  return sets
-    .filter((s) => s.exercise_id === exerciseId)
-    .sort((a, b) => (a.date < b.date ? 1 : -1))[0]
+): SessionSummary[] {
+  const byDate = new Map<string, WorkoutSet[]>()
+  for (const s of sets) {
+    if (s.exercise_id !== exerciseId) continue
+    const list = byDate.get(s.date) ?? []
+    list.push(s)
+    byDate.set(s.date, list)
+  }
+
+  const summaries: SessionSummary[] = []
+  for (const [date, daySets] of byDate) {
+    const ordered = [...daySets].sort((a, b) => a.set_number - b.set_number)
+    const maxLoad = Math.max(...ordered.map((s) => s.max_load_kg))
+    const volume = ordered.reduce(
+      (sum, s) => sum + (s.reps != null ? s.max_load_kg * s.reps : 0),
+      0,
+    )
+    summaries.push({ date, sets: ordered, maxLoad, volume })
+  }
+
+  return summaries.sort((a, b) => (a.date < b.date ? -1 : 1))
 }
