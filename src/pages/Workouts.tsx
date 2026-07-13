@@ -82,15 +82,24 @@ export function WorkoutsPage() {
   return (
     <main className="min-h-screen bg-stone-50">
       <div className="mx-auto w-full max-w-lg px-5 py-8 space-y-6">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <h1 className="text-xl font-semibold text-stone-900">Entraînement</h1>
-          <button
-            type="button"
-            onClick={() => openModalForDate(undefined)}
-            className="rounded-lg bg-stone-900 px-4 py-2 text-sm text-white font-medium hover:bg-stone-800 transition-colors"
-          >
-            + Ajouter
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => openModalForDate(profile.start_date)}
+              className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-700 font-medium hover:bg-stone-50 transition-colors"
+            >
+              Séance passée
+            </button>
+            <button
+              type="button"
+              onClick={() => openModalForDate(undefined)}
+              className="rounded-lg bg-stone-900 px-4 py-2 text-sm text-white font-medium hover:bg-stone-800 transition-colors"
+            >
+              + Ajouter
+            </button>
+          </div>
         </div>
 
         {!loaded && (

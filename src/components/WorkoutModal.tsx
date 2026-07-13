@@ -46,6 +46,8 @@ export function WorkoutModal({
   const [rows, setRows] = useState<SeriesDraft[]>([emptyRow()])
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Name of the last exercise saved this session, for the "✓ … ajouté" hint.
+  const [savedHint, setSavedHint] = useState<string | null>(null)
 
   const isCreatingNew = exerciseId === '__new__'
 
@@ -74,6 +76,7 @@ export function WorkoutModal({
     setNewExerciseName('')
     setNewExerciseCategory('')
     setError(null)
+    setSavedHint(null)
   }, [open, initialDate, exercises, today])
 
   // Existing series for the chosen exercise/day, ordered by set_number.
@@ -158,6 +161,7 @@ export function WorkoutModal({
     setError(null)
     try {
       let finalId = exerciseId
+      let savedName = ''
       if (isCreatingNew) {
         const name = newExerciseName.trim()
         if (!name) {
@@ -167,9 +171,19 @@ export function WorkoutModal({
         }
         const ex = await onCreateExercise(name, newExerciseCategory || null)
         finalId = ex.id
+        savedName = ex.name
+      } else {
+        savedName = exercises.find((e) => e.id === finalId)?.name ?? ''
       }
       await onSave({ date, exerciseId: finalId, series })
-      onClose()
+
+      // Keep the modal open on the same date so several exercises can be
+      // logged for one session (past or present). Reset to a fresh exercise.
+      setSavedHint(savedName)
+      setNewExerciseName('')
+      setNewExerciseCategory('')
+      setExerciseId(exercises[0]?.id ?? '__new__')
+      setRows([emptyRow()])
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erreur inconnue')
     } finally {
@@ -335,6 +349,12 @@ export function WorkoutModal({
             </p>
           )}
 
+          {savedHint && (
+            <p className="rounded-lg bg-emerald-50 px-3 py-2 text-center text-sm text-emerald-700">
+              ✓ {savedHint} enregistré — ajoute un autre exercice ou termine.
+            </p>
+          )}
+
           {error && <p className="text-sm text-red-600 text-center">{error}</p>}
 
           <div className="flex gap-3 pt-1">
@@ -343,14 +363,18 @@ export function WorkoutModal({
               onClick={onClose}
               className="flex-1 rounded-xl border border-stone-300 bg-white px-4 py-3.5 text-stone-700 font-medium hover:bg-stone-50 transition-colors"
             >
-              Annuler
+              {savedHint ? 'Terminer' : 'Annuler'}
             </button>
             <button
               type="submit"
               disabled={submitting}
               className="flex-1 rounded-xl bg-stone-900 px-4 py-3.5 text-white font-semibold disabled:opacity-50 hover:bg-stone-800 transition-colors"
             >
-              {submitting ? 'Enregistrement…' : 'Enregistrer'}
+              {submitting
+                ? 'Enregistrement…'
+                : savedHint
+                  ? 'Ajouter cet exercice'
+                  : 'Enregistrer'}
             </button>
           </div>
         </form>
