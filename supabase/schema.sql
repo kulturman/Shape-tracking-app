@@ -77,19 +77,36 @@ alter table public.exercises add column if not exists category text;
 create index if not exists exercises_user_idx
   on public.exercises (user_id);
 
--- ---------- workout_sets (one row per exercise per session) ----------
+-- ---------- workout_sets (one row per SET) ----------
 -- A session = all sets sharing the same (user_id, date).
+-- An exercise within a session = all sets sharing (user_id, exercise_id, date),
+-- ordered by set_number (1, 2, 3, …). Each set carries its own load and reps,
+-- so 80×8, 80×7, 75×6 is three rows. max_load_kg keeps its name for
+-- compatibility but now means "the load of this set".
 create table if not exists public.workout_sets (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   exercise_id uuid not null references public.exercises(id) on delete cascade,
   date date not null,
+  set_number integer not null default 1 check (set_number >= 1),
   max_load_kg numeric not null check (max_load_kg >= 0),
   reps integer check (reps is null or reps > 0),
   notes text,
   created_at timestamptz not null default now(),
-  unique (user_id, exercise_id, date)
+  unique (user_id, exercise_id, date, set_number)
 );
+
+-- Idempotent upgrade for existing installs: add set_number and swap the old
+-- one-row-per-day uniqueness for one-row-per-set.
+alter table public.workout_sets
+  add column if not exists set_number integer not null default 1;
+alter table public.workout_sets
+  drop constraint if exists workout_sets_user_id_exercise_id_date_key;
+alter table public.workout_sets
+  drop constraint if exists workout_sets_user_id_exercise_id_date_set_number_key;
+alter table public.workout_sets
+  add constraint workout_sets_user_id_exercise_id_date_set_number_key
+  unique (user_id, exercise_id, date, set_number);
 
 create index if not exists workout_sets_user_date_idx
   on public.workout_sets (user_id, date desc);

@@ -137,6 +137,7 @@ export type Database = {
           user_id: string
           exercise_id: string
           date: string
+          set_number: number
           max_load_kg: number
           reps: number | null
           notes: string | null
@@ -147,6 +148,7 @@ export type Database = {
           user_id: string
           exercise_id: string
           date: string
+          set_number?: number
           max_load_kg: number
           reps?: number | null
           notes?: string | null
@@ -154,6 +156,7 @@ export type Database = {
         }
         Update: Partial<{
           date: string
+          set_number: number
           max_load_kg: number
           reps: number | null
           notes: string | null
