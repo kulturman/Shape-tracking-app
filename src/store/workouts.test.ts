@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { setsForExercise, sessionsForExercise } from './workouts'
+import {
+  setsForExercise,
+  sessionsForExercise,
+  exerciseProgress,
+  exerciseRecords,
+} from './workouts'
 import type { WorkoutSet } from '../lib/database.types'
 
 function makeSet(overrides: Partial<WorkoutSet> = {}): WorkoutSet {
@@ -85,5 +90,87 @@ describe('sessionsForExercise', () => {
 
   it('returns empty for an unknown exercise', () => {
     expect(sessionsForExercise([makeSet()], 'nope')).toEqual([])
+  })
+})
+
+describe('exerciseProgress', () => {
+  it('returns empty progress when there is no history', () => {
+    expect(exerciseProgress([], 'ex-1')).toEqual({
+      sessionCount: 0,
+      lastLoad: null,
+      lastDate: null,
+      trend: null,
+    })
+  })
+
+  it('reports last load and date, with null trend for a single session', () => {
+    const sets = [makeSet({ date: '2026-04-27', max_load_kg: 80 })]
+    expect(exerciseProgress(sets, 'ex-1')).toEqual({
+      sessionCount: 1,
+      lastLoad: 80,
+      lastDate: '2026-04-27',
+      trend: null,
+    })
+  })
+
+  it('marks trend up/down/flat from the last two sessions', () => {
+    const up = exerciseProgress(
+      [
+        makeSet({ id: 'a', date: '2026-04-26', max_load_kg: 75 }),
+        makeSet({ id: 'b', date: '2026-04-27', max_load_kg: 80 }),
+      ],
+      'ex-1',
+    )
+    expect(up.trend).toBe('up')
+    expect(up.lastLoad).toBe(80)
+
+    const down = exerciseProgress(
+      [
+        makeSet({ id: 'a', date: '2026-04-26', max_load_kg: 80 }),
+        makeSet({ id: 'b', date: '2026-04-27', max_load_kg: 75 }),
+      ],
+      'ex-1',
+    )
+    expect(down.trend).toBe('down')
+
+    const flat = exerciseProgress(
+      [
+        makeSet({ id: 'a', date: '2026-04-26', max_load_kg: 80 }),
+        makeSet({ id: 'b', date: '2026-04-27', max_load_kg: 80 }),
+      ],
+      'ex-1',
+    )
+    expect(flat.trend).toBe('flat')
+  })
+})
+
+describe('exerciseRecords', () => {
+  it('returns null when there is no history', () => {
+    expect(exerciseRecords([], 'ex-1')).toBeNull()
+  })
+
+  it('computes all-time max load and volume', () => {
+    const sets = [
+      makeSet({ id: 'a', date: '2026-04-26', set_number: 1, max_load_kg: 80, reps: 8 }),
+      makeSet({ id: 'b', date: '2026-04-27', set_number: 1, max_load_kg: 85, reps: 3 }),
+    ]
+    const rec = exerciseRecords(sets, 'ex-1')!
+    expect(rec.maxLoad).toBe(85)
+    // best single-session volume: 80*8 = 640 vs 85*3 = 255
+    expect(rec.maxVolume).toBe(640)
+  })
+
+  it('tracks the heaviest load per rep count, ignoring reps-less sets', () => {
+    const sets = [
+      makeSet({ id: 'a', date: '2026-04-26', set_number: 1, max_load_kg: 80, reps: 5 }),
+      makeSet({ id: 'b', date: '2026-04-27', set_number: 1, max_load_kg: 82.5, reps: 5 }),
+      makeSet({ id: 'c', date: '2026-04-27', set_number: 2, max_load_kg: 70, reps: 8 }),
+      makeSet({ id: 'd', date: '2026-04-28', set_number: 1, max_load_kg: 90, reps: null }),
+    ]
+    const rec = exerciseRecords(sets, 'ex-1')!
+    expect(rec.bestByReps).toEqual([
+      { reps: 5, load: 82.5 },
+      { reps: 8, load: 70 },
+    ])
   })
 })

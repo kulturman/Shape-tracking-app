@@ -3,13 +3,16 @@ import { Link } from 'react-router-dom'
 import { format, parseISO } from 'date-fns'
 import { fr } from 'date-fns/locale'
 import { useAuth } from '../store/auth'
-import { useWorkouts } from '../store/workouts'
+import { useWorkouts, exerciseProgress } from '../store/workouts'
 import type { SeriesInput } from '../store/workouts'
 import { WorkoutModal } from '../components/WorkoutModal'
-import type { WorkoutSet } from '../lib/database.types'
+import { EXERCISE_CATEGORIES } from '../lib/exercise-seed'
+import type { Exercise, WorkoutSet } from '../lib/database.types'
 
 // A group of series for one exercise within a day, ordered by set_number.
 type ExerciseGroup = { exerciseId: string; sets: WorkoutSet[] }
+
+type View = 'sessions' | 'exercises'
 
 export function WorkoutsPage() {
   const { session, profile } = useAuth()
@@ -17,6 +20,7 @@ export function WorkoutsPage() {
     useWorkouts()
   const [modalOpen, setModalOpen] = useState(false)
   const [modalDate, setModalDate] = useState<string | undefined>(undefined)
+  const [view, setView] = useState<View>('sessions')
 
   const userId = session?.user.id
 
@@ -51,6 +55,26 @@ export function WorkoutsPage() {
         return [date, groups]
       })
   }, [sets])
+
+  // Catalogue: every exercise grouped by category (seed order, then "Autres"),
+  // each with a lightweight progress preview.
+  const catalogue = useMemo(() => {
+    const map = new Map<string, Exercise[]>()
+    for (const ex of exercises) {
+      const key = ex.category ?? 'Autres'
+      const list = map.get(key) ?? []
+      list.push(ex)
+      map.set(key, list)
+    }
+    const ordered: { category: string; items: Exercise[] }[] = []
+    for (const cat of EXERCISE_CATEGORIES) {
+      const items = map.get(cat)
+      if (items) ordered.push({ category: cat, items })
+    }
+    const others = map.get('Autres')
+    if (others) ordered.push({ category: 'Autres', items: others })
+    return ordered
+  }, [exercises])
 
   if (!profile) return null
 
@@ -102,11 +126,95 @@ export function WorkoutsPage() {
           </div>
         </div>
 
+        <div className="flex rounded-xl bg-stone-100 p-1">
+          <button
+            type="button"
+            onClick={() => setView('sessions')}
+            className={`flex-1 rounded-lg py-2 text-sm font-medium transition-colors ${
+              view === 'sessions'
+                ? 'bg-white text-stone-900 shadow-sm'
+                : 'text-stone-500'
+            }`}
+          >
+            Séances
+          </button>
+          <button
+            type="button"
+            onClick={() => setView('exercises')}
+            className={`flex-1 rounded-lg py-2 text-sm font-medium transition-colors ${
+              view === 'exercises'
+                ? 'bg-white text-stone-900 shadow-sm'
+                : 'text-stone-500'
+            }`}
+          >
+            Exercices
+          </button>
+        </div>
+
         {!loaded && (
           <p className="text-center text-sm text-stone-400">Chargement…</p>
         )}
 
-        {loaded && sessionsByDate.length === 0 && (
+        {loaded && view === 'exercises' && (
+          <div className="space-y-5">
+            {catalogue.map(({ category, items }) => (
+              <section key={category}>
+                <h2 className="mb-2 text-xs uppercase tracking-wider text-stone-400">
+                  {category}
+                </h2>
+                <div className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
+                  <ul>
+                    {items.map((ex) => {
+                      const p = exerciseProgress(sets, ex.id)
+                      return (
+                        <li key={ex.id}>
+                          <Link
+                            to={`/workouts/${ex.id}`}
+                            className="flex items-center justify-between border-b border-stone-100 px-5 py-3 last:border-0 hover:bg-stone-50 transition-colors"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-sm font-medium text-stone-900">
+                                {ex.name}
+                              </p>
+                              <p className="text-xs text-stone-500">
+                                {p.sessionCount === 0
+                                  ? 'Aucune séance'
+                                  : `${p.sessionCount} séance${p.sessionCount > 1 ? 's' : ''}`}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2 pl-3">
+                              {p.lastLoad != null && (
+                                <span className="whitespace-nowrap text-sm font-semibold text-stone-900">
+                                  {p.lastLoad} kg
+                                </span>
+                              )}
+                              {p.trend && <TrendIcon trend={p.trend} />}
+                              <svg
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                strokeWidth={1.8}
+                                className="h-4 w-4 text-stone-300"
+                              >
+                                <path
+                                  stroke="currentColor"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  d="M9 5l7 7-7 7"
+                                />
+                              </svg>
+                            </div>
+                          </Link>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </div>
+              </section>
+            ))}
+          </div>
+        )}
+
+        {loaded && view === 'sessions' && sessionsByDate.length === 0 && (
           <div className="rounded-2xl border border-stone-200 bg-white p-8 text-center shadow-sm">
             <p className="text-sm text-stone-500">
               Aucune séance enregistrée. Commence par ajouter ta première
@@ -116,6 +224,7 @@ export function WorkoutsPage() {
         )}
 
         {loaded &&
+          view === 'sessions' &&
           sessionsByDate.map(([date, groups]) => (
             <section
               key={date}
@@ -222,5 +331,24 @@ export function WorkoutsPage() {
         }
       />
     </main>
+  )
+}
+
+function TrendIcon({ trend }: { trend: 'up' | 'down' | 'flat' }) {
+  if (trend === 'flat') {
+    return (
+      <span className="text-stone-400" aria-label="stable">
+        →
+      </span>
+    )
+  }
+  const up = trend === 'up'
+  return (
+    <span
+      className={up ? 'text-emerald-600' : 'text-red-600'}
+      aria-label={up ? 'en progression' : 'en baisse'}
+    >
+      {up ? '↑' : '↓'}
+    </span>
   )
 }

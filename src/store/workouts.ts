@@ -194,3 +194,74 @@ export function sessionsForExercise(
 
   return summaries.sort((a, b) => (a.date < b.date ? -1 : 1))
 }
+
+// Lightweight preview for the exercise catalogue. trend compares the last
+// session's max load with the previous one. null fields mean no history.
+export type ExerciseProgress = {
+  sessionCount: number
+  lastLoad: number | null
+  lastDate: string | null
+  trend: 'up' | 'down' | 'flat' | null
+}
+
+export function exerciseProgress(
+  sets: WorkoutSet[],
+  exerciseId: string,
+): ExerciseProgress {
+  const sessions = sessionsForExercise(sets, exerciseId)
+  if (sessions.length === 0) {
+    return { sessionCount: 0, lastLoad: null, lastDate: null, trend: null }
+  }
+  const last = sessions[sessions.length - 1]
+  const prev = sessions.length >= 2 ? sessions[sessions.length - 2] : undefined
+  let trend: ExerciseProgress['trend'] = null
+  if (prev) {
+    trend =
+      last.maxLoad > prev.maxLoad
+        ? 'up'
+        : last.maxLoad < prev.maxLoad
+          ? 'down'
+          : 'flat'
+  }
+  return {
+    sessionCount: sessions.length,
+    lastLoad: last.maxLoad,
+    lastDate: last.date,
+    trend,
+  }
+}
+
+// Personal records for the detail page. bestByReps maps a rep count to the
+// heaviest load ever lifted for exactly that many reps (sets without reps are
+// ignored). maxLoad / maxVolume are all-time bests across sessions.
+export type ExerciseRecords = {
+  maxLoad: number
+  maxVolume: number
+  bestByReps: { reps: number; load: number }[]
+}
+
+export function exerciseRecords(
+  sets: WorkoutSet[],
+  exerciseId: string,
+): ExerciseRecords | null {
+  const exSets = sets.filter((s) => s.exercise_id === exerciseId)
+  if (exSets.length === 0) return null
+
+  const sessions = sessionsForExercise(sets, exerciseId)
+  const maxLoad = Math.max(...sessions.map((s) => s.maxLoad))
+  const maxVolume = Math.max(...sessions.map((s) => s.volume))
+
+  const byReps = new Map<number, number>()
+  for (const s of exSets) {
+    if (s.reps == null) continue
+    const current = byReps.get(s.reps)
+    if (current == null || s.max_load_kg > current) {
+      byReps.set(s.reps, s.max_load_kg)
+    }
+  }
+  const bestByReps = Array.from(byReps.entries())
+    .map(([reps, load]) => ({ reps, load }))
+    .sort((a, b) => a.reps - b.reps)
+
+  return { maxLoad, maxVolume, bestByReps }
+}

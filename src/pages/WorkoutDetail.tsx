@@ -13,7 +13,11 @@ import {
   Legend,
 } from 'recharts'
 import { useAuth } from '../store/auth'
-import { useWorkouts, sessionsForExercise } from '../store/workouts'
+import {
+  useWorkouts,
+  sessionsForExercise,
+  exerciseRecords,
+} from '../store/workouts'
 
 export function WorkoutDetailPage() {
   const { exerciseId } = useParams<{ exerciseId: string }>()
@@ -34,6 +38,12 @@ export function WorkoutDetailPage() {
   // One summary per day (oldest first), with maxLoad and volume.
   const history = useMemo(
     () => (exerciseId ? sessionsForExercise(sets, exerciseId) : []),
+    [sets, exerciseId],
+  )
+
+  // All-time personal records for this exercise.
+  const records = useMemo(
+    () => (exerciseId ? exerciseRecords(sets, exerciseId) : null),
     [sets, exerciseId],
   )
 
@@ -139,6 +149,34 @@ export function WorkoutDetailPage() {
               }
             />
             <Stat label="Record" value={`${stats.max} kg`} />
+          </div>
+        )}
+
+        {records && (
+          <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-stone-900">Records</h2>
+              <span className="text-xs text-stone-500">
+                Meilleur volume : {records.maxVolume.toFixed(0)} kg·rep
+              </span>
+            </div>
+            {records.bestByReps.length > 0 ? (
+              <div className="flex flex-wrap gap-2">
+                {records.bestByReps.map(({ reps, load }) => (
+                  <span
+                    key={reps}
+                    className="rounded-lg bg-stone-100 px-2.5 py-1 text-xs text-stone-700"
+                  >
+                    <span className="font-semibold text-stone-900">{load} kg</span>{' '}
+                    × {reps}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-stone-400">
+                Saisis les répétitions pour voir tes records par rep-range.
+              </p>
+            )}
           </div>
         )}
 
