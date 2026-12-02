@@ -15,6 +15,8 @@ type Props = {
   sets: WorkoutSet[]
   minDate: string
   initialDate?: string
+  // Preselect an exercise (used to edit an existing exercise/day entry).
+  initialExerciseId?: string
   onClose: () => void
   onSave: (params: {
     date: string
@@ -33,6 +35,7 @@ export function WorkoutModal({
   sets,
   minDate,
   initialDate,
+  initialExerciseId,
   onClose,
   onSave,
   onCreateExercise,
@@ -72,12 +75,12 @@ export function WorkoutModal({
   useEffect(() => {
     if (!open) return
     setDate(initialDate ?? today)
-    setExerciseId(exercises[0]?.id ?? '__new__')
+    setExerciseId(initialExerciseId ?? exercises[0]?.id ?? '__new__')
     setNewExerciseName('')
     setNewExerciseCategory('')
     setError(null)
     setSavedHint(null)
-  }, [open, initialDate, exercises, today])
+  }, [open, initialDate, initialExerciseId, exercises, today])
 
   // Existing series for the chosen exercise/day, ordered by set_number.
   const existing = useMemo(() => {

@@ -173,6 +173,32 @@ describe('WorkoutModal', () => {
     expect(onClose).toHaveBeenCalled()
   })
 
+  it('opens on the given exercise and prefills its series for editing', () => {
+    const existing: WorkoutSet[] = [
+      {
+        id: 's1',
+        user_id: 'user-1',
+        exercise_id: 'ex-2',
+        date: '2026-07-10',
+        set_number: 1,
+        max_load_kg: 100,
+        reps: 5,
+        notes: null,
+        created_at: '2026-07-10T00:00:00Z',
+      },
+    ]
+    renderModal({
+      sets: existing,
+      initialDate: '2026-07-10',
+      initialExerciseId: 'ex-2',
+    })
+
+    expect(screen.getByRole('combobox')).toHaveValue('ex-2')
+    expect(screen.getByLabelText('Charge série 1')).toHaveValue(100)
+    expect(screen.getByLabelText('Répétitions série 1')).toHaveValue(5)
+    expect(screen.getByText('Modifier la séance')).toBeInTheDocument()
+  })
+
   it('prefills existing series for an exercise/date', () => {
     const existing: WorkoutSet[] = [
       {

@@ -20,6 +20,9 @@ export function WorkoutsPage() {
     useWorkouts()
   const [modalOpen, setModalOpen] = useState(false)
   const [modalDate, setModalDate] = useState<string | undefined>(undefined)
+  const [modalExerciseId, setModalExerciseId] = useState<string | undefined>(
+    undefined,
+  )
   const [view, setView] = useState<View>('sessions')
 
   const userId = session?.user.id
@@ -87,8 +90,9 @@ export function WorkoutsPage() {
     await saveSession(userId, params.exerciseId, params.date, params.series)
   }
 
-  function openModalForDate(date?: string) {
+  function openModalForDate(date?: string, exerciseId?: string) {
     setModalDate(date)
+    setModalExerciseId(exerciseId)
     setModalOpen(true)
   }
 
@@ -289,6 +293,28 @@ export function WorkoutsPage() {
                         <span className="whitespace-nowrap text-sm font-semibold text-stone-900">
                           {maxLoad} kg
                         </span>
+                        {ex && (
+                          <button
+                            type="button"
+                            onClick={() => openModalForDate(date, exerciseId)}
+                            aria-label="Modifier"
+                            className="text-stone-400 hover:text-stone-900 transition-colors"
+                          >
+                            <svg
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              strokeWidth={1.8}
+                              className="h-4 w-4"
+                            >
+                              <path
+                                stroke="currentColor"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                d="M4 20h4l10.5-10.5a2.1 2.1 0 00-3-3L5 17v3zM13.5 7.5l3 3"
+                              />
+                            </svg>
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => handleDeleteGroup(date, exerciseId)}
@@ -324,6 +350,7 @@ export function WorkoutsPage() {
         sets={sets}
         minDate={profile.start_date}
         initialDate={modalDate}
+        initialExerciseId={modalExerciseId}
         onClose={() => setModalOpen(false)}
         onSave={handleSave}
         onCreateExercise={(name, category) =>
