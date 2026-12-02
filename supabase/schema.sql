@@ -108,6 +108,13 @@ alter table public.workout_sets
   add constraint workout_sets_user_id_exercise_id_date_set_number_key
   unique (user_id, exercise_id, date, set_number);
 
+-- Training goal of the exercise on that day. All sets of one exercise/day
+-- share the same value (written together by the app). Existing rows become
+-- 'force'; hypertrophy sessions are then re-tagged by hand or by script.
+alter table public.workout_sets
+  add column if not exists training_type text not null default 'force'
+  check (training_type in ('force', 'hypertrophie'));
+
 create index if not exists workout_sets_user_date_idx
   on public.workout_sets (user_id, date desc);
 

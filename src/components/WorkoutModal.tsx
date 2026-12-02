@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { format } from 'date-fns'
-import type { Exercise, WorkoutSet } from '../lib/database.types'
+import type {
+  Exercise,
+  TrainingType,
+  WorkoutSet,
+} from '../lib/database.types'
+import { TRAINING_TYPES } from '../lib/database.types'
 import type { SeriesInput } from '../store/workouts'
 import { EXERCISE_CATEGORIES } from '../lib/exercise-seed'
 
@@ -22,6 +27,7 @@ type Props = {
     date: string
     exerciseId: string
     series: SeriesInput[]
+    trainingType: TrainingType
   }) => Promise<void>
   onCreateExercise: (
     name: string,
@@ -47,6 +53,8 @@ export function WorkoutModal({
   const [newExerciseName, setNewExerciseName] = useState('')
   const [newExerciseCategory, setNewExerciseCategory] = useState<string>('')
   const [rows, setRows] = useState<SeriesDraft[]>([emptyRow()])
+  // Sticky across exercises of one modal session; overridden when editing.
+  const [trainingType, setTrainingType] = useState<TrainingType>('force')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // Name of the last exercise saved this session, for the "✓ … ajouté" hint.
@@ -94,6 +102,7 @@ export function WorkoutModal({
   useEffect(() => {
     if (!open) return
     if (existing.length > 0) {
+      setTrainingType(existing[0].training_type)
       setRows(
         existing.map((s) => ({
           load: String(s.max_load_kg),
@@ -181,7 +190,7 @@ export function WorkoutModal({
       } else {
         savedName = exercises.find((e) => e.id === finalId)?.name ?? ''
       }
-      await onSave({ date, exerciseId: finalId, series })
+      await onSave({ date, exerciseId: finalId, series, trainingType })
 
       // Keep the modal open on the same date so several exercises can be
       // logged for one session (past or present). Reset to a fresh exercise.
@@ -277,6 +286,34 @@ export function WorkoutModal({
                 </select>
               </div>
             )}
+          </div>
+
+          <div>
+            <span className="block text-xs font-medium text-stone-600 mb-1.5">
+              Objectif
+            </span>
+            <div
+              role="radiogroup"
+              aria-label="Objectif"
+              className="flex rounded-xl bg-stone-100 p-1"
+            >
+              {TRAINING_TYPES.map(({ value, label }) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={trainingType === value}
+                  onClick={() => setTrainingType(value)}
+                  className={`flex-1 rounded-lg py-2 text-sm font-medium transition-colors ${
+                    trainingType === value
+                      ? 'bg-white text-stone-900 shadow-sm'
+                      : 'text-stone-500'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="space-y-2">

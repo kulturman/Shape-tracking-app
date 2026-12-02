@@ -16,6 +16,7 @@ function makeSet(overrides: Partial<WorkoutSet> = {}): WorkoutSet {
     set_number: 1,
     max_load_kg: 80,
     reps: 8,
+    training_type: 'force',
     notes: null,
     created_at: '2026-04-27T00:00:00Z',
     ...overrides,
@@ -111,6 +112,32 @@ describe('exerciseProgress', () => {
       lastDate: '2026-04-27',
       trend: null,
     })
+  })
+
+  it('compares the last session with the previous one of the same training type', () => {
+    // Force 100 → hypertrophy 70 → force 105: the trend is up (vs 100),
+    // not down (vs the lighter hypertrophy day in between).
+    const result = exerciseProgress(
+      [
+        makeSet({ id: 'a', date: '2026-04-20', max_load_kg: 100, training_type: 'force' }),
+        makeSet({ id: 'b', date: '2026-04-23', max_load_kg: 70, training_type: 'hypertrophie' }),
+        makeSet({ id: 'c', date: '2026-04-27', max_load_kg: 105, training_type: 'force' }),
+      ],
+      'ex-1',
+    )
+    expect(result.trend).toBe('up')
+    expect(result.lastLoad).toBe(105)
+  })
+
+  it('has no trend when the last session has no earlier one of its type', () => {
+    const result = exerciseProgress(
+      [
+        makeSet({ id: 'a', date: '2026-04-20', max_load_kg: 100, training_type: 'force' }),
+        makeSet({ id: 'b', date: '2026-04-27', max_load_kg: 70, training_type: 'hypertrophie' }),
+      ],
+      'ex-1',
+    )
+    expect(result.trend).toBeNull()
   })
 
   it('marks trend up/down/flat from the last two sessions', () => {

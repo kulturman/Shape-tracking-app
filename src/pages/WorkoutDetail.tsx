@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { format, parseISO } from 'date-fns'
 import { fr } from 'date-fns/locale'
@@ -13,6 +13,7 @@ import {
   Legend,
 } from 'recharts'
 import { useAuth } from '../store/auth'
+import { TRAINING_TYPES, type TrainingType } from '../lib/database.types'
 import {
   useWorkouts,
   sessionsForExercise,
@@ -26,6 +27,10 @@ export function WorkoutDetailPage() {
 
   const userId = session?.user.id
 
+  // Progress is only meaningful within one training goal: a heavy force day
+  // and a lighter hypertrophy day must not be compared.
+  const [filter, setFilter] = useState<'all' | TrainingType>('all')
+
   useEffect(() => {
     if (userId && !loaded) void load(userId)
   }, [userId, loaded, load])
@@ -35,16 +40,21 @@ export function WorkoutDetailPage() {
     [exercises, exerciseId],
   )
 
-  // One summary per day (oldest first), with maxLoad and volume.
-  const history = useMemo(
-    () => (exerciseId ? sessionsForExercise(sets, exerciseId) : []),
-    [sets, exerciseId],
+  const visibleSets = useMemo(
+    () => (filter === 'all' ? sets : sets.filter((s) => s.training_type === filter)),
+    [sets, filter],
   )
 
-  // All-time personal records for this exercise.
+  // One summary per day (oldest first), with maxLoad and volume.
+  const history = useMemo(
+    () => (exerciseId ? sessionsForExercise(visibleSets, exerciseId) : []),
+    [visibleSets, exerciseId],
+  )
+
+  // All-time personal records for this exercise (within the selected filter).
   const records = useMemo(
-    () => (exerciseId ? exerciseRecords(sets, exerciseId) : null),
-    [sets, exerciseId],
+    () => (exerciseId ? exerciseRecords(visibleSets, exerciseId) : null),
+    [visibleSets, exerciseId],
   )
 
   const chartData = useMemo(
@@ -125,6 +135,31 @@ export function WorkoutDetailPage() {
             <p className="text-xs uppercase tracking-wider text-stone-400">
               {exercise.category}
             </p>
+          )}
+        </div>
+
+        <div
+          role="radiogroup"
+          aria-label="Filtrer par objectif"
+          className="flex rounded-xl bg-stone-100 p-1"
+        >
+          {[{ value: 'all' as const, label: 'Tout' }, ...TRAINING_TYPES].map(
+            ({ value, label }) => (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={filter === value}
+                onClick={() => setFilter(value)}
+                className={`flex-1 rounded-lg py-2 text-sm font-medium transition-colors ${
+                  filter === value
+                    ? 'bg-white text-stone-900 shadow-sm'
+                    : 'text-stone-500'
+                }`}
+              >
+                {label}
+              </button>
+            ),
           )}
         </div>
 
@@ -282,6 +317,11 @@ export function WorkoutDetailPage() {
                     <div className="flex items-center justify-between">
                       <p className="text-sm text-stone-900">
                         {format(parseISO(s.date), 'd MMM yyyy', { locale: fr })}
+                        {filter === 'all' && (
+                          <span className="ml-2 text-[10px] font-medium uppercase tracking-wider text-stone-400">
+                            {s.trainingType === 'force' ? 'Force' : 'Hypertrophie'}
+                          </span>
+                        )}
                       </p>
                       <div className="flex items-baseline gap-3">
                         {delta !== null && delta !== 0 && (

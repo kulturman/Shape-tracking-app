@@ -114,6 +114,44 @@ describe('WorkoutModal', () => {
     ])
   })
 
+  it('defaults to force and saves the chosen training type', async () => {
+    const user = userEvent.setup()
+    const { onSave } = renderModal()
+
+    expect(screen.getByRole('radio', { name: 'Force' })).toBeChecked()
+
+    await user.click(screen.getByRole('radio', { name: 'Hypertrophie' }))
+    await user.type(screen.getByLabelText('Charge série 1'), '60')
+    await user.type(screen.getByLabelText('Répétitions série 1'), '12')
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+
+    expect(onSave.mock.calls[0][0].trainingType).toBe('hypertrophie')
+  })
+
+  it('prefills the training type of an existing session when editing', () => {
+    const existing: WorkoutSet[] = [
+      {
+        id: 's1',
+        user_id: 'user-1',
+        exercise_id: 'ex-1',
+        date: '2026-07-10',
+        set_number: 1,
+        max_load_kg: 60,
+        reps: 12,
+        training_type: 'hypertrophie',
+        notes: null,
+        created_at: '2026-07-10T00:00:00Z',
+      },
+    ]
+    renderModal({
+      sets: existing,
+      initialDate: '2026-07-10',
+      initialExerciseId: 'ex-1',
+    })
+
+    expect(screen.getByRole('radio', { name: 'Hypertrophie' })).toBeChecked()
+  })
+
   it('requires reps on every series', async () => {
     const user = userEvent.setup()
     const { onSave } = renderModal()
@@ -183,6 +221,7 @@ describe('WorkoutModal', () => {
         set_number: 1,
         max_load_kg: 100,
         reps: 5,
+        training_type: 'force',
         notes: null,
         created_at: '2026-07-10T00:00:00Z',
       },
@@ -209,6 +248,7 @@ describe('WorkoutModal', () => {
         set_number: 1,
         max_load_kg: 82.5,
         reps: 6,
+        training_type: 'force',
         notes: null,
         created_at: '2026-07-10T00:00:00Z',
       },

@@ -1,6 +1,10 @@
 import { create } from 'zustand'
 import { supabase } from '../lib/supabase'
-import type { Exercise, WorkoutSet } from '../lib/database.types'
+import type {
+  Exercise,
+  TrainingType,
+  WorkoutSet,
+} from '../lib/database.types'
 import { EXERCISE_SEED } from '../lib/exercise-seed'
 
 // One series the user enters in the modal. set_number is derived from order.
@@ -22,12 +26,14 @@ type WorkoutsState = {
     category?: string | null,
   ) => Promise<Exercise>
   // Replace all series of one exercise on one day with `series` (ordered).
-  // Empty `series` deletes the session for that exercise/day.
+  // Empty `series` deletes the session for that exercise/day. Every series of
+  // the exercise/day gets the same `trainingType` (defaults to 'force').
   saveSession: (
     userId: string,
     exerciseId: string,
     date: string,
     series: SeriesInput[],
+    trainingType?: TrainingType,
   ) => Promise<void>
   reset: () => void
 }
@@ -103,7 +109,7 @@ export const useWorkouts = create<WorkoutsState>((set, get) => ({
     return data
   },
 
-  async saveSession(userId, exerciseId, date, series) {
+  async saveSession(userId, exerciseId, date, series, trainingType = 'force') {
     // Delete-then-insert: the modal always submits the full set of series for
     // an exercise/day, so we replace rather than diff. Simple and correct.
     const { error: delError } = await supabase
@@ -123,6 +129,7 @@ export const useWorkouts = create<WorkoutsState>((set, get) => ({
         set_number: i + 1,
         max_load_kg: s.max_load_kg,
         reps: s.reps ?? null,
+        training_type: trainingType,
         notes: s.notes ?? null,
       }))
       const { data, error } = await supabase
@@ -164,6 +171,7 @@ export function setsForExercise(
 // have reps (sets without reps can't contribute to volume).
 export type SessionSummary = {
   date: string
+  trainingType: TrainingType
   sets: WorkoutSet[]
   maxLoad: number
   volume: number
@@ -189,7 +197,13 @@ export function sessionsForExercise(
       (sum, s) => sum + (s.reps != null ? s.max_load_kg * s.reps : 0),
       0,
     )
-    summaries.push({ date, sets: ordered, maxLoad, volume })
+    summaries.push({
+      date,
+      trainingType: ordered[0].training_type,
+      sets: ordered,
+      maxLoad,
+      volume,
+    })
   }
 
   return summaries.sort((a, b) => (a.date < b.date ? -1 : 1))
@@ -213,7 +227,12 @@ export function exerciseProgress(
     return { sessionCount: 0, lastLoad: null, lastDate: null, trend: null }
   }
   const last = sessions[sessions.length - 1]
-  const prev = sessions.length >= 2 ? sessions[sessions.length - 2] : undefined
+  // Compare like with like: a heavy force day vs a lighter hypertrophy day is
+  // not a regression, so the reference is the previous session of the same type.
+  const prev = sessions
+    .slice(0, -1)
+    .reverse()
+    .find((s) => s.trainingType === last.trainingType)
   let trend: ExerciseProgress['trend'] = null
   if (prev) {
     trend =

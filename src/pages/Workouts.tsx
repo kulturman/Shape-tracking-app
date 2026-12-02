@@ -7,7 +7,11 @@ import { useWorkouts, exerciseProgress } from '../store/workouts'
 import type { SeriesInput } from '../store/workouts'
 import { WorkoutModal } from '../components/WorkoutModal'
 import { EXERCISE_CATEGORIES } from '../lib/exercise-seed'
-import type { Exercise, WorkoutSet } from '../lib/database.types'
+import type {
+  Exercise,
+  TrainingType,
+  WorkoutSet,
+} from '../lib/database.types'
 
 // A group of series for one exercise within a day, ordered by set_number.
 type ExerciseGroup = { exerciseId: string; sets: WorkoutSet[] }
@@ -85,9 +89,16 @@ export function WorkoutsPage() {
     date: string
     exerciseId: string
     series: SeriesInput[]
+    trainingType: TrainingType
   }) {
     if (!userId) return
-    await saveSession(userId, params.exerciseId, params.date, params.series)
+    await saveSession(
+      userId,
+      params.exerciseId,
+      params.date,
+      params.series,
+      params.trainingType,
+    )
   }
 
   function openModalForDate(date?: string, exerciseId?: string) {
@@ -273,6 +284,7 @@ export function WorkoutsPage() {
                             {exSets.length}{' '}
                             {exSets.length > 1 ? 'séries' : 'série'}
                           </span>
+                          <TypeBadge type={exSets[0].training_type} />
                         </div>
                         <p className="mt-0.5 text-xs text-stone-500">
                           {exSets
@@ -358,6 +370,20 @@ export function WorkoutsPage() {
         }
       />
     </main>
+  )
+}
+
+function TypeBadge({ type }: { type: TrainingType }) {
+  return (
+    <span
+      className={`rounded px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider ${
+        type === 'force'
+          ? 'bg-stone-900 text-white'
+          : 'bg-teal-100 text-teal-800'
+      }`}
+    >
+      {type === 'force' ? 'Force' : 'Hypertrophie'}
+    </span>
   )
 }
 

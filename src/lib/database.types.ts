@@ -1,6 +1,13 @@
 // Types describing the public schema. Hand-written for now; can be replaced
 // later by `supabase gen types typescript` if we want strict end-to-end types.
 
+export type TrainingType = 'force' | 'hypertrophie'
+
+export const TRAINING_TYPES: { value: TrainingType; label: string }[] = [
+  { value: 'force', label: 'Force' },
+  { value: 'hypertrophie', label: 'Hypertrophie' },
+]
+
 export type Database = {
   public: {
     Tables: {
@@ -140,6 +147,7 @@ export type Database = {
           set_number: number
           max_load_kg: number
           reps: number | null
+          training_type: TrainingType
           notes: string | null
           created_at: string
         }
@@ -151,6 +159,7 @@ export type Database = {
           set_number?: number
           max_load_kg: number
           reps?: number | null
+          training_type?: TrainingType
           notes?: string | null
           created_at?: string
         }
@@ -159,6 +168,7 @@ export type Database = {
           set_number: number
           max_load_kg: number
           reps: number | null
+          training_type: TrainingType
           notes: string | null
         }>
         Relationships: []
