@@ -142,14 +142,14 @@ export function WorkoutModal({
         return
       }
 
-      let repsNum: number | null = null
-      if (row.reps !== '') {
-        const r = Number(row.reps)
-        if (!Number.isInteger(r) || r <= 0) {
-          setError('Répétitions invalides sur une série')
-          return
-        }
-        repsNum = r
+      if (row.reps === '') {
+        setError('Répétitions manquantes sur une série')
+        return
+      }
+      const repsNum = Number(row.reps)
+      if (!Number.isInteger(repsNum) || repsNum <= 0) {
+        setError('Répétitions invalides sur une série')
+        return
       }
 
       series.push({ max_load_kg: loadNum, reps: repsNum, notes: null })
@@ -277,14 +277,9 @@ export function WorkoutModal({
           </div>
 
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <label className="block text-xs font-medium text-stone-600">
-                Séries
-              </label>
-              <span className="text-[10px] uppercase tracking-wider text-stone-400">
-                Reps optionnel
-              </span>
-            </div>
+            <label className="block text-xs font-medium text-stone-600">
+              Séries
+            </label>
             {rows.map((row, i) => (
               <div key={i} className="flex items-center gap-2">
                 <span className="w-5 text-center text-xs font-medium text-stone-400">

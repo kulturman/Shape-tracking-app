@@ -114,16 +114,17 @@ describe('WorkoutModal', () => {
     ])
   })
 
-  it('allows reps to be omitted', async () => {
+  it('requires reps on every series', async () => {
     const user = userEvent.setup()
     const { onSave } = renderModal()
 
     await user.type(screen.getByLabelText('Charge série 1'), '90')
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
 
-    expect(onSave.mock.calls[0][0].series).toEqual([
-      { max_load_kg: 90, reps: null, notes: null },
-    ])
+    expect(onSave).not.toHaveBeenCalled()
+    expect(
+      screen.getByText('Répétitions manquantes sur une série'),
+    ).toBeInTheDocument()
   })
 
   it('does not save with no series entered', async () => {
