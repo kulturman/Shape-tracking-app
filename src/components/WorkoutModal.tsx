@@ -108,8 +108,11 @@ export function WorkoutModal({
     setRows((rs) => rs.map((r, i) => (i === index ? { ...r, ...patch } : r)))
   }
 
+  // A new series starts with the previous series' load (it's usually the
+  // same). It stays a normal editable field, so a different load is just typed
+  // over. Reps are not copied: they typically drop from set to set.
   function addRow() {
-    setRows((rs) => [...rs, emptyRow()])
+    setRows((rs) => [...rs, { ...emptyRow(), load: rs[rs.length - 1]?.load ?? '' }])
   }
 
   function removeRow(index: number) {

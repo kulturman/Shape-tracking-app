@@ -68,10 +68,42 @@ describe('WorkoutModal', () => {
     await user.type(screen.getByLabelText('Charge série 1'), '80')
     await user.type(screen.getByLabelText('Répétitions série 1'), '8')
     await user.click(screen.getByRole('button', { name: '+ Ajouter une série' }))
-    await user.type(screen.getByLabelText('Charge série 2'), '80')
+    // Load is inherited from the previous series (80), only reps are typed.
     await user.type(screen.getByLabelText('Répétitions série 2'), '7')
     await user.click(screen.getByRole('button', { name: '+ Ajouter une série' }))
-    await user.type(screen.getByLabelText('Charge série 3'), '75')
+    const load3 = screen.getByLabelText('Charge série 3')
+    await user.clear(load3)
+    await user.type(load3, '75')
+    await user.type(screen.getByLabelText('Répétitions série 3'), '6')
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+
+    expect(onSave.mock.calls[0][0].series).toEqual([
+      { max_load_kg: 80, reps: 8, notes: null },
+      { max_load_kg: 80, reps: 7, notes: null },
+      { max_load_kg: 75, reps: 6, notes: null },
+    ])
+  })
+
+  it('prefills a new series with the previous load, still editable, without copying reps', async () => {
+    const user = userEvent.setup()
+    const { onSave } = renderModal()
+
+    await user.type(screen.getByLabelText('Charge série 1'), '80')
+    await user.type(screen.getByLabelText('Répétitions série 1'), '8')
+    await user.click(screen.getByRole('button', { name: '+ Ajouter une série' }))
+
+    // Load is inherited, reps are left blank.
+    expect(screen.getByLabelText('Charge série 2')).toHaveValue(80)
+    expect(screen.getByLabelText('Répétitions série 2')).toHaveValue(null)
+
+    // Same load: only reps typed.
+    await user.type(screen.getByLabelText('Répétitions série 2'), '7')
+    await user.click(screen.getByRole('button', { name: '+ Ajouter une série' }))
+
+    // Different load: typed over the inherited one.
+    const load3 = screen.getByLabelText('Charge série 3')
+    await user.clear(load3)
+    await user.type(load3, '75')
     await user.type(screen.getByLabelText('Répétitions série 3'), '6')
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
 
