@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { supabase } from '../lib/supabase'
+import { workoutsApi } from '../lib/workouts-api'
 import type {
   Exercise,
   TrainingType,
@@ -47,46 +47,24 @@ export const useWorkouts = create<WorkoutsState>((set, get) => ({
   async load(userId) {
     if (get().loading) return
     set({ loading: true })
-    const [exercisesRes, setsRes] = await Promise.all([
-      supabase
-        .from('exercises')
-        .select('*')
-        .eq('user_id', userId)
-        .order('name', { ascending: true }),
-      supabase
-        .from('workout_sets')
-        .select('*')
-        .eq('user_id', userId)
-        .order('date', { ascending: false }),
-    ])
-    if (exercisesRes.error) {
-      set({ loading: false })
-      throw exercisesRes.error
-    }
-    if (setsRes.error) {
-      set({ loading: false })
-      throw setsRes.error
-    }
+    try {
+      const [fetched, sets] = await Promise.all([
+        workoutsApi.listExercises(userId),
+        workoutsApi.listSets(userId),
+      ])
 
-    let exercises = exercisesRes.data ?? []
-    if (exercises.length === 0) {
-      const { data, error } = await supabase
-        .from('exercises')
-        .insert(EXERCISE_SEED.map((e) => ({ user_id: userId, ...e })))
-        .select()
-      if (error) {
-        set({ loading: false })
-        throw error
+      let exercises = fetched
+      if (exercises.length === 0) {
+        exercises = (
+          await workoutsApi.seedExercises(userId, EXERCISE_SEED)
+        ).sort((a, b) => a.name.localeCompare(b.name))
       }
-      exercises = (data ?? []).sort((a, b) => a.name.localeCompare(b.name))
-    }
 
-    set({
-      exercises,
-      sets: setsRes.data ?? [],
-      loaded: true,
-      loading: false,
-    })
+      set({ exercises, sets, loaded: true, loading: false })
+    } catch (err) {
+      set({ loading: false })
+      throw err
+    }
   },
 
   async createExercise(userId, name, category = null) {
@@ -95,50 +73,30 @@ export const useWorkouts = create<WorkoutsState>((set, get) => ({
       (e) => e.name.toLowerCase() === trimmed.toLowerCase(),
     )
     if (existing) return existing
-    const { data, error } = await supabase
-      .from('exercises')
-      .insert({ user_id: userId, name: trimmed, category })
-      .select()
-      .single()
-    if (error) throw error
+    const created = await workoutsApi.createExercise(userId, trimmed, category)
     set({
-      exercises: [...get().exercises, data].sort((a, b) =>
+      exercises: [...get().exercises, created].sort((a, b) =>
         a.name.localeCompare(b.name),
       ),
     })
-    return data
+    return created
   },
 
   async saveSession(userId, exerciseId, date, series, trainingType = 'force') {
-    // Delete-then-insert: the modal always submits the full set of series for
-    // an exercise/day, so we replace rather than diff. Simple and correct.
-    const { error: delError } = await supabase
-      .from('workout_sets')
-      .delete()
-      .eq('user_id', userId)
-      .eq('exercise_id', exerciseId)
-      .eq('date', date)
-    if (delError) throw delError
-
-    let inserted: WorkoutSet[] = []
-    if (series.length > 0) {
-      const rows = series.map((s, i) => ({
-        user_id: userId,
-        exercise_id: exerciseId,
-        date,
+    // The API writes the new series before removing the old leftovers, so a
+    // failure part-way never leaves the day empty (see workouts-api.ts).
+    const inserted = await workoutsApi.replaceSession(
+      userId,
+      exerciseId,
+      date,
+      series.map((s, i) => ({
         set_number: i + 1,
         max_load_kg: s.max_load_kg,
         reps: s.reps ?? null,
-        training_type: trainingType,
         notes: s.notes ?? null,
-      }))
-      const { data, error } = await supabase
-        .from('workout_sets')
-        .insert(rows)
-        .select()
-      if (error) throw error
-      inserted = data ?? []
-    }
+      })),
+      trainingType,
+    )
 
     // Swap out every set that belonged to this exercise/day, add the new ones.
     const others = get().sets.filter(

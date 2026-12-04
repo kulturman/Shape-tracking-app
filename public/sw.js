@@ -1,4 +1,6 @@
-const CACHE_NAME = 'arnaud2026-v1'
+// Bump the version to purge caches written by older versions of this worker
+// (v1 also cached API responses, which could be served stale on failures).
+const CACHE_NAME = 'arnaud2026-v2'
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -22,6 +24,11 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return
+
+  // Only the app's own files are cached. Cross-origin requests (Supabase API,
+  // auth, storage) go straight to the network: when they fail they must fail
+  // visibly, not return a stale cached response that looks like real data.
+  if (new URL(event.request.url).origin !== self.location.origin) return
 
   event.respondWith(
     fetch(event.request)
