@@ -27,6 +27,16 @@ export function HomePage() {
     [entries, today],
   )
 
+  const avg7 = useMemo(() => {
+    const recent = entries
+      .filter((e) => e.weight_kg !== null)
+      .sort((a, b) => (a.date < b.date ? 1 : -1))
+      .slice(0, 7)
+    if (recent.length < 2) return null
+    const sum = recent.reduce((s, e) => s + e.weight_kg!, 0)
+    return sum / recent.length
+  }, [entries])
+
   if (!profile) return null
 
   const dayNumber =
@@ -38,16 +48,6 @@ export function HomePage() {
     100,
     Math.max(0, (Math.max(1, dayNumber) / TARGET_DURATION_DAYS) * 100),
   )
-
-  const avg7 = useMemo(() => {
-    const recent = entries
-      .filter((e) => e.weight_kg !== null)
-      .sort((a, b) => (a.date < b.date ? 1 : -1))
-      .slice(0, 7)
-    if (recent.length < 2) return null
-    const sum = recent.reduce((s, e) => s + e.weight_kg!, 0)
-    return sum / recent.length
-  }, [entries])
 
   async function handleSave(weight: number) {
     if (!userId) return

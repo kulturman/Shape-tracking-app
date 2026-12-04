@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { format } from 'date-fns'
 import type { Entry } from '../lib/database.types'
 import { DotRating } from './DotRating'
+import { useSyncOnChange } from '../lib/use-sync-on-change'
 
 type EntryUpdate = {
   weight_kg?: number | null
@@ -47,13 +48,13 @@ export function PastDayModal({
     [entries, date],
   )
 
-  useEffect(() => {
+  useSyncOnChange([open, yesterday], () => {
     if (!open) return
     setDate(yesterday)
     setError(null)
-  }, [open, yesterday])
+  })
 
-  useEffect(() => {
+  useSyncOnChange([open, existing], () => {
     if (!open) return
     setWeight(existing?.weight_kg !== undefined && existing?.weight_kg !== null
       ? String(existing.weight_kg)
@@ -64,7 +65,7 @@ export function PastDayModal({
     setSleepHours(existing?.sleep_hours !== undefined && existing?.sleep_hours !== null
       ? String(existing.sleep_hours)
       : '')
-  }, [open, existing])
+  })
 
   if (!open) return null
 

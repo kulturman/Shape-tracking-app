@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { useSyncOnChange } from '../lib/use-sync-on-change'
 
 type Props = {
   open: boolean
@@ -12,12 +13,12 @@ export function WeightModal({ open, initialWeight, onClose, onSave }: Props) {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
+  useSyncOnChange([open, initialWeight], () => {
     if (open) {
       setValue(initialWeight !== null ? String(initialWeight) : '')
       setError(null)
     }
-  }, [open, initialWeight])
+  })
 
   if (!open) return null
 

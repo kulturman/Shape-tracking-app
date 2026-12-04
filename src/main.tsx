@@ -1,15 +1,14 @@
-import { StrictMode, useEffect } from 'react'
+import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   createBrowserRouter,
   RouterProvider,
   Navigate,
-  Outlet,
 } from 'react-router-dom'
 import './index.css'
-import { useAuth } from './store/auth'
 import { RequireAuth, RequireProfile } from './components/RequireAuth'
 import { AppLayout } from './components/AppLayout'
+import { AppShell } from './components/AppShell'
 import { LoginPage } from './pages/Login'
 import { AuthCallbackPage } from './pages/AuthCallback'
 import { OnboardingPage } from './pages/Onboarding'
@@ -23,14 +22,6 @@ import { SettingsPage } from './pages/Settings'
 import { initReminders } from './lib/reminders'
 
 initReminders()
-
-function AppShell() {
-  const init = useAuth((s) => s.init)
-  useEffect(() => {
-    void init()
-  }, [init])
-  return <Outlet />
-}
 
 const router = createBrowserRouter([
   {

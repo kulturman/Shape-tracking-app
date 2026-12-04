@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useAuth } from '../store/auth'
 
@@ -8,10 +8,6 @@ export function LoginPage() {
   const [submitting, setSubmitting] = useState(false)
   const [sent, setSent] = useState(false)
   const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (sent) setError(null)
-  }, [sent])
 
   if (status === 'ready' && session) return <Navigate to="/" replace />
 

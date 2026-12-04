@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { format } from 'date-fns'
 import type {
   Exercise,
@@ -8,6 +8,7 @@ import type {
 import { TRAINING_TYPES } from '../lib/database.types'
 import type { SeriesInput } from '../store/workouts'
 import { EXERCISE_CATEGORIES } from '../lib/exercise-seed'
+import { useSyncOnChange } from '../lib/use-sync-on-change'
 
 // Editable series row: strings while typing, parsed on submit.
 type SeriesDraft = { load: string; reps: string }
@@ -80,7 +81,7 @@ export function WorkoutModal({
     return ordered
   }, [exercises])
 
-  useEffect(() => {
+  useSyncOnChange([open, initialDate, initialExerciseId, exercises, today], () => {
     if (!open) return
     setDate(initialDate ?? today)
     setExerciseId(initialExerciseId ?? exercises[0]?.id ?? '__new__')
@@ -88,7 +89,7 @@ export function WorkoutModal({
     setNewExerciseCategory('')
     setError(null)
     setSavedHint(null)
-  }, [open, initialDate, initialExerciseId, exercises, today])
+  })
 
   // Existing series for the chosen exercise/day, ordered by set_number.
   const existing = useMemo(() => {
@@ -99,7 +100,7 @@ export function WorkoutModal({
   }, [sets, exerciseId, date, isCreatingNew])
 
   // Prefill the rows from the existing session, or start with one blank row.
-  useEffect(() => {
+  useSyncOnChange([open, existing], () => {
     if (!open) return
     if (existing.length > 0) {
       setTrainingType(existing[0].training_type)
@@ -112,7 +113,7 @@ export function WorkoutModal({
     } else {
       setRows([emptyRow()])
     }
-  }, [open, existing])
+  })
 
   if (!open) return null
 
